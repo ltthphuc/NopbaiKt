@@ -117,3 +117,11 @@ details.hs > summary .phu { margin: 0; white-space: nowrap; }
 .ket-noi ol li { margin-bottom: 6px; }
 .ket-noi .hang-nut { flex-wrap: wrap; }
 .ket-noi .hang-nut input { flex: 1 1 260px; }
+
+/* ===== Tải zip ===== */
+.khung-tai { border: 1px solid var(--vien); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.dong-tai { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.dong-tai label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; flex: 1 1 260px; }
+.dong-tai select { flex: 1; min-width: 0; }
+.lop-nhom > h4 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lop-nhom > h4 .nut-tai { font-weight: 400; }

@@ -305,7 +305,7 @@
     });
     if (!thietBi.vt) thietBi.vt = await vanTay();
     // Dòng NOPBAI {...} cuối thông điệp commit: trang giáo viên đọc để thống kê thiết bị nộp bài
-    const nhatKy = { v: 1, dot, lop, hs: hoTen, goc, n: gui.length,
+    const nhatKy = { v: 1, dot, lop, hs: hoTen, goc, tg, n: gui.length,
       size: gui.reduce((s, g) => s + g.file.size, 0), may: thietBi.may, vt: thietBi.vt, tb: thietBi.tb };
     const message = `Nộp bài: ${hoTen} - ${lop} (${gui.length} file)\n\n` + gui.map(g => '- ' + g.rel).join('\n') +
       '\n\nNOPBAI ' + JSON.stringify(nhatKy);

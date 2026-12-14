@@ -259,6 +259,7 @@
     soLanHS = {};
     Object.keys(moc).forEach(g => { soLanHS[g] = moc[g].size; });
     phanTichThietBi(dot);
+    veKhungTai();
     veBangLop(dsLop);
     veDsHS();
   }
@@ -337,6 +338,7 @@
       <div class="dau-nhom"><span class="the-nhan ${g.muc}">${g.muc === 'chac' ? 'Cùng thiết bị' : 'Nghi cùng thiết bị'}</span>
         <span class="muc">${esc(g.tb || 'Không rõ thiết bị')}</span><span class="ma">#${esc(g.ma.slice(0, 6))}</span>
         <span class="phu">${g.hs.length} học sinh · ${g.lan} lần nộp</span>
+        <button type="button" class="nut-tai" data-taimay="${esc(g.ma)}" data-loai="${g.muc === 'chac' ? 'may' : 'vt'}">📦 Tải bài máy này</button>
         <button type="button" class="nut-tai" data-nhom="${i}">🚩 Đánh dấu cả nhóm</button></div>
       <table>${g.hs.map(h => `<tr><td><b>${esc(h.hs)}</b></td><td>${esc(h.lop)}</td><td>${h.lan} lần · ${h.file} file</td>
         <td class="an-dt phu">${ngayGioISO(h.dau)}${h.cuoi !== h.dau ? ' → ' + ngayGioISO(h.cuoi) : ''}</td><td style="text-align:right">${nutCo(h.gocs)}</td></tr>`).join('')}</table>
@@ -411,7 +413,8 @@
       const hsMap = theoLop[l];
       const tenHS = Object.keys(hsMap).sort((a, b) => a.localeCompare(b, 'vi'));
       const gl = gom(tenHS.flatMap(h => hsMap[h]));
-      return `<div class="lop-nhom"><h4>Lớp ${esc(l)} — ${gl.hs} học sinh · ${gl.file} file · ${coFile(gl.size)}</h4>` +
+      return `<div class="lop-nhom"><h4>Lớp ${esc(l)} — ${gl.hs} học sinh · ${gl.file} file · ${coFile(gl.size)}
+        <button type="button" class="nut-tai" data-tailop="${esc(l)}">📦 Tải lớp ${esc(l)}</button></h4>` +
         tenHS.map(h => {
           const fs = hsMap[h].sort((a, b) => (b.tg || 0) - (a.tg || 0));
           const gh = gom(fs);
@@ -421,7 +424,8 @@
           const tbs = (thietBiHS[goc] || []).map(x => `${esc(x.tb)} <span class="ma">#${esc(x.may.slice(0, 6))}</span>`).join('; ');
           return `<details class="hs"><summary><span class="ten-hs">${esc(tenDoc(h))}${nhan}</span>
             <span class="phu">${soLanHS[khoaHS(goc)] || 1} lần · ${gh.file} file</span><span class="phu">${coFile(gh.size)}</span><span class="phu">${ngayGio(gh.tg)}</span></summary>
-            <div class="tb-hs">Thiết bị: ${tbs || 'không rõ'}${cb ? ' · nộp chung với: ' + esc(cb.voi.join(', ')) : ''} ${nutCo(goc)}</div>
+            <div class="tb-hs">Thiết bị: ${tbs || 'không rõ'}${cb ? ' · nộp chung với: ' + esc(cb.voi.join(', ')) : ''} ${nutCo(goc)}
+              <button type="button" class="nut-co" data-taihs="${esc(goc)}">📦 Tải bài học sinh này</button></div>
             <ul class="ds-tep">${fs.map(t => `<li><span class="tg">${ngayGio(t.tg)}</span><span class="tep">${esc(t.ten)}</span>
               <span class="co">${coFile(t.size)}</span><button type="button" class="nut-tai" data-path="${esc(t.path)}" data-ten="${esc(t.ten.split('/').pop())}">⬇ Tải</button></li>`).join('')}</ul></details>`;
         }).join('') + '</div>';
@@ -429,7 +433,7 @@
   }
 
   $('dsHS').addEventListener('click', async e => {
-    const b = e.target.closest('.nut-tai');
+    const b = e.target.closest('.nut-tai[data-path]');
     if (!b) return;
     const cu = b.textContent;
     b.disabled = true; b.textContent = 'Đang tải…';
@@ -443,6 +447,97 @@
       b.textContent = cu;
     } catch (err) { b.textContent = 'Lỗi tải'; console.error(err); alert(dichLoi(err)); }
     b.disabled = false;
+  });
+
+  // ---------- Tải nhiều file thành .zip ----------
+  let dangTai = false;
+  function tepCuaMay(ma, loai) {
+    const dot = $('chonThongKe').value;
+    const lan = nhatKy.filter(x => x.dot === dot && x[loai] === ma && x.goc);
+    const ra = new Map();
+    lan.forEach(x => {
+      const cua = tep.filter(t => gocCua(t) === x.goc);
+      let khop = x.tg ? cua.filter(t => t.path.split('/')[3].startsWith(x.tg + '_')) : [];
+      if (!khop.length && x.t) {     // bản ghi cũ chưa có mốc giờ: lấy file nộp trong vòng 3 phút quanh lúc commit
+        const ms = new Date(x.t).getTime();
+        khop = cua.filter(t => t.tg && Math.abs(t.tg.getTime() - ms) <= 180000);
+      }
+      khop.forEach(t => ra.set(t.path, t));
+    });
+    return Array.from(ra.values());
+  }
+  async function taiZip(tenZip, ds, nutBam) {
+    if (dangTai) { alert('Đang tải một gói khác, chờ xong đã.'); return; }
+    if (!ds.length) { bao('baoTai', 'Không có file nào để tải.', 'loi'); return; }
+    const tong = ds.reduce((s, t) => s + t.size, 0);
+    if (tong > 3.8 * 1024 ** 3) { bao('baoTai', `Tổng ${coFile(tong)} quá lớn cho 1 file zip (tối đa ~3,8 GB). Hãy tải từng lớp.`, 'loi'); return; }
+    if (tong > 1024 ** 3 && !confirm(`Gói này nặng ${coFile(tong)}, trình duyệt cần đủ bộ nhớ. Tiếp tục?`)) return;
+    dangTai = true;
+    if (nutBam) nutBam.disabled = true;
+    const zip = new window.Zip();
+    let xong = 0, daTai = 0, loi = [];
+    const baoTien = () => bao('baoTai', `Đang tải ${xong}/${ds.length} file (${coFile(daTai)} / ${coFile(tong)})…`);
+    baoTien();
+    try {
+      const hang = ds.slice();
+      const ketQua = new Array(ds.length);
+      // tải song song 4 file một lúc, ghi vào zip theo đúng thứ tự
+      await Promise.all(Array.from({ length: Math.min(4, hang.length) }, async () => {
+        while (hang.length) {
+          const t = hang.shift(), i = ds.indexOf(t);
+          try { ketQua[i] = await kho.taiFile(t.path); }
+          catch (e) { loi.push(t.path); ketQua[i] = null; console.error(e); }
+          xong++; daTai += t.size; baoTien();
+        }
+      }));
+      for (let i = 0; i < ds.length; i++) if (ketQua[i]) await zip.them(ds[i].path, ketQua[i], ds[i].tg);
+      if (loi.length) await zip.them('_KHONG_TAI_DUOC.txt', new Blob(['Các file không tải được:\r\n' + loi.join('\r\n')]));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(zip.xong());
+      a.download = tenZip.replace(/[\\/:*?"<>|]+/g, '_') + '.zip';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+      bao('baoTai', `✔ Đã tạo ${a.download}: ${ds.length - loi.length} file, ${coFile(tong)}` + (loi.length ? ` — ${loi.length} file lỗi (xem _KHONG_TAI_DUOC.txt)` : '') + '.', loi.length ? 'loi' : 'ok');
+    } catch (e) {
+      console.error(e);
+      bao('baoTai', 'Không tạo được file zip: ' + (e.message || e), 'loi');
+    } finally { dangTai = false; if (nutBam) nutBam.disabled = false; }
+  }
+  const tenGio = () => { const d = new Date(); return `${d.getFullYear()}-${hai(d.getMonth() + 1)}-${hai(d.getDate())}_${hai(d.getHours())}-${hai(d.getMinutes())}`; };
+  const taiTheoLop = (l, nut) => taiZip(`${$('chonThongKe').value}_${l}_${tenGio()}`, tep.filter(t => t.lop === l), nut);
+  function taiTheoMay(ma, loai, nut) {
+    const x = nhatKy.find(y => y[loai] === ma) || {};
+    taiZip(`${$('chonThongKe').value}_may_${(x.tb || 'khong_ro').split(' · ')[0].replace(/\s+/g, '_')}_${ma.slice(0, 6)}_${tenGio()}`, tepCuaMay(ma, loai), nut);
+  }
+  // Danh sách lớp + máy cho khung tải (gọi sau mỗi lần thống kê)
+  function veKhungTai() {
+    const lops = Array.from(new Set(tep.map(t => t.lop))).sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+    $('taiLopChon').innerHTML = lops.map(l => `<option>${esc(l)}</option>`).join('') || '<option value="">(chưa có)</option>';
+    if (lopChon && lops.includes(lopChon)) $('taiLopChon').value = lopChon;
+    const dot = $('chonThongKe').value, may = {};
+    nhatKy.filter(x => x.dot === dot && x.may).forEach(x => {
+      const m = may[x.may] = may[x.may] || { tb: x.tb, hs: new Set(), lan: 0 };
+      m.hs.add(x.lop + '|' + x.hs.toLowerCase()); m.lan++;
+    });
+    const ds = Object.keys(may).sort((a, b) => may[b].hs.size - may[a].hs.size || may[b].lan - may[a].lan);
+    $('taiMayChon').innerHTML = ds.map(k => `<option value="${esc(k)}">${may[k].hs.size >= 2 ? '⚠ ' : ''}${esc(may[k].tb || 'Không rõ')} #${esc(k.slice(0, 6))} — ${may[k].hs.size} HS, ${may[k].lan} lần</option>`).join('') ||
+      '<option value="">(chưa có dữ liệu máy)</option>';
+    $('taiThuMuc').textContent = `📦 Tải cả thư mục ${dot} (tất cả lớp · ${tep.length} file · ${coFile(tep.reduce((s, t) => s + t.size, 0))})`;
+  }
+  $('taiThuMuc').onclick = e => taiZip(`${$('chonThongKe').value}_tat_ca_lop_${tenGio()}`, tep, e.currentTarget);
+  $('taiLop').onclick = e => { if ($('taiLopChon').value) taiTheoLop($('taiLopChon').value, e.currentTarget); };
+  $('taiMay').onclick = e => { if ($('taiMayChon').value) taiTheoMay($('taiMayChon').value, 'may', e.currentTarget); };
+  document.addEventListener('click', e => {
+    const l = e.target.closest('[data-tailop]');
+    if (l) { e.preventDefault(); taiTheoLop(l.dataset.tailop, l); return; }
+    const m = e.target.closest('[data-taimay]');
+    if (m) { taiTheoMay(m.dataset.taimay, m.dataset.loai, m); return; }
+    const h = e.target.closest('[data-taihs]');
+    if (h) {
+      const goc = h.dataset.taihs, k = khoaHS(goc);
+      const ds = tep.filter(t => khoaHS(gocCua(t)) === k);
+      taiZip(`${goc.replace(/\//g, "_")}_${tenGio()}`, ds, h);
+    }
   });
 
   $('chonThongKe').onchange = () => { lopChon = ''; thongKe(); };

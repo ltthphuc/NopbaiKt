@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Trang giáo viên – Nộp bài</title>
-<link rel="stylesheet" href="style.css?v=20261214e">
-<link rel="stylesheet" href="giao_vien.css?v=20261214e">
+<link rel="stylesheet" href="style.css?v=20261215a">
+<link rel="stylesheet" href="giao_vien.css?v=20261215a">
 </head>
 <body>
 <main class="khung rong">
@@ -127,14 +127,31 @@
         </table>
       </div>
 
+      <h3>⬇ Tải bài về máy (file .zip)</h3>
+      <div class="khung-tai">
+        <div class="dong-tai">
+          <button type="button" id="taiThuMuc" class="nut nut-chinh">📦 Tải cả thư mục (tất cả lớp)</button>
+        </div>
+        <div class="dong-tai">
+          <label>Lớp <select id="taiLopChon"></select></label>
+          <button type="button" id="taiLop" class="nut nut-phu">📦 Tải lớp này</button>
+        </div>
+        <div class="dong-tai">
+          <label>Máy nộp <select id="taiMayChon"></select></label>
+          <button type="button" id="taiMay" class="nut nut-phu">📦 Tải bài nộp từ máy này</button>
+        </div>
+        <div id="baoTai" class="trang-thai" hidden></div>
+      </div>
+
       <h3 id="tieuDeDs">Danh sách file đã nộp</h3>
       <div id="dsHS"></div>
     </section>
   </div>
 </main>
 
-<script src="config.js?v=20261214e"></script>
-<script src="github.js?v=20261214e"></script>
-<script src="giao_vien.js?v=20261214e"></script>
+<script src="config.js?v=20261215a"></script>
+<script src="zip.js?v=20261215a"></script>
+<script src="github.js?v=20261215a"></script>
+<script src="giao_vien.js?v=20261215a"></script>
 </body>
 </html>
