@@ -6,8 +6,8 @@ window.CONFIG = {
   truong: 'THCS Lê Thánh Tông',
 
   // Kho GitHub LƯU BÀI (nên để Private, đã có ít nhất 1 commit, ví dụ README)
-  owner: 'ltthphuc',
-  repo: 'NopbaiKt-du-lieu',
+  owner: 'ngocnguyenkd',
+  repo: 'nopbai',
   branch: 'main',
 
   // Thư mục đợt nộp MẶC ĐỊNH (khi giáo viên chưa tạo/chọn thư mục ở trang giáo viên)
