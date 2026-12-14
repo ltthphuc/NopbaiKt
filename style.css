@@ -132,3 +132,25 @@ select.sai { border-color: var(--loi); background: var(--loi-nhat); }
 .bao-dot { background: var(--nhat); border: 1px solid #c4d6f5; color: var(--chinh-dam); }
 .chan { text-align: center; margin-top: 24px; font-size: 13px; }
 .chan a { color: var(--phu); }
+
+/* ===== Hộp chúc mừng ===== */
+.popup-nen { position: fixed; inset: 0; z-index: 100; background: rgba(15, 25, 45, .55);
+  display: grid; place-items: center; padding: 16px; animation: hien .2s ease-out; }
+.popup-nen[hidden] { display: none; }
+.popup { background: #fff; border-radius: 18px; padding: 26px 24px 22px; width: min(460px, 100%);
+  max-height: calc(100vh - 32px); overflow: auto; text-align: center;
+  box-shadow: 0 20px 50px rgba(0,0,0,.25); animation: bat .35s cubic-bezier(.2,1.4,.4,1); }
+.popup-icon { font-size: 56px; line-height: 1; }
+.popup h2 { justify-content: center; color: var(--ok); font-size: 24px; margin: 8px 0 6px; }
+.popup p { margin: 0 0 10px; }
+.popup-ds { list-style: none; margin: 0 0 14px; padding: 8px 12px; text-align: left; background: var(--ok-nhat);
+  border-radius: 10px; font-size: 14px; }
+.popup-ds li { padding: 4px 0; word-break: break-word; }
+.popup-tt { margin: 0 auto 18px; font-size: 15px; text-align: left; border-collapse: collapse; }
+.popup-tt td { padding: 3px 8px; }
+.popup-tt td:first-child { color: var(--phu); }
+.popup-tt td:last-child { font-weight: 700; }
+.popup .nut { width: 100%; }
+body.khoa-cuon { overflow: hidden; }
+@keyframes hien { from { opacity: 0; } }
+@keyframes bat { from { transform: scale(.85); opacity: 0; } }

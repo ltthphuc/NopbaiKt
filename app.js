@@ -340,6 +340,7 @@
       trangThai('');
       veLichSu();
       $('ketQua').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      moPopup(hoTen, lop, gui);
     } catch (err) {
       console.error(err);
       trangThai(dichLoi(err) + ' (Bài CHƯA được nộp — danh sách file vẫn giữ nguyên.)', true);
@@ -352,6 +353,22 @@
       veDs();
     }
   };
+
+  // ---------- Hộp chúc mừng ----------
+  function moPopup(hoTen, lop, gui) {
+    $('popupChu').innerHTML = `Bạn đã nộp thành công bài <b>Kiểm tra ${escHtml(dot)}</b> với ${gui.length > 1 ? gui.length + ' file' : 'file'}:`;
+    $('popupDs').innerHTML = gui.map(g => `<li>${icon(g.file.name)} ${escHtml(g.rel)} <span class="phu">(${coFile(g.file.size)})</span></li>`).join('');
+    $('popupTen').textContent = hoTen;
+    $('popupLop').textContent = lop;
+    $('popupTg').textContent = new Date().toLocaleString('vi-VN');
+    $('popup').hidden = false;
+    document.body.classList.add('khoa-cuon');
+    $('popupDong').focus();
+  }
+  function dongPopup() { $('popup').hidden = true; document.body.classList.remove('khoa-cuon'); }
+  $('popupDong').onclick = dongPopup;
+  $('popup').addEventListener('click', e => { if (e.target === $('popup')) dongPopup(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('popup').hidden) dongPopup(); });
 
   $('nutNopTiep').onclick = () => {
     $('ketQua').hidden = true;

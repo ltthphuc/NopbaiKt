@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nộp bài trực tuyến</title>
-<link rel="stylesheet" href="style.css?v=20261214d">
+<link rel="stylesheet" href="style.css?v=20261214e">
 </head>
 <body>
 <main class="khung">
@@ -73,11 +73,26 @@
     <h2>Các lần đã nộp trên máy này</h2>
     <ul id="lichSu" class="lich-su"></ul>
   </section>
+  <!-- Hộp chúc mừng khi nộp thành công -->
+  <div id="popup" class="popup-nen" hidden>
+    <div class="popup" role="dialog" aria-modal="true" aria-labelledby="popupTieuDe">
+      <div class="popup-icon" aria-hidden="true">🎉</div>
+      <h2 id="popupTieuDe">Chúc mừng bạn!</h2>
+      <p id="popupChu"></p>
+      <ul id="popupDs" class="popup-ds"></ul>
+      <table class="popup-tt">
+        <tr><td>Họ và tên:</td><td id="popupTen"></td></tr>
+        <tr><td>Lớp:</td><td id="popupLop"></td></tr>
+        <tr><td>Thời gian:</td><td id="popupTg"></td></tr>
+      </table>
+      <button type="button" id="popupDong" class="nut nut-chinh">Đóng</button>
+    </div>
+  </div>
   <footer class="chan"><a href="giao_vien.html">Trang giáo viên</a></footer>
 </main>
 
-<script src="config.js?v=20261214d"></script>
-<script src="github.js?v=20261214d"></script>
-<script src="app.js?v=20261214d"></script>
+<script src="config.js?v=20261214e"></script>
+<script src="github.js?v=20261214e"></script>
+<script src="app.js?v=20261214e"></script>
 </body>
 </html>
