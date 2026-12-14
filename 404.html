@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đang chuyển trang…</title>
+<script>
+// Gõ sai chữ hoa/thường tên file (vd /NopbaiKt/Giao_Vien.html) → chuyển về bản chữ thường.
+(function () {
+  var goc = '/NopbaiKt/';
+  var p = location.pathname;
+  var sau = p.indexOf(goc) === 0 ? p.slice(goc.length) : p.replace(/^\/[^/]*\/?/, '');
+  var dich = goc + sau.toLowerCase();
+  if (dich !== p) location.replace(dich + location.search + location.hash);
+})();
+</script>
+<style>
+  body { font: 16px/1.5 "Segoe UI", system-ui, Arial, sans-serif; background: #f3f6fb; color: #1c2433;
+    display: grid; place-items: center; min-height: 100vh; margin: 0; }
+  .the { background: #fff; border: 1px solid #dbe2ec; border-radius: 14px; padding: 24px; text-align: center; }
+  a { color: #1d5fd1; }
+</style>
+</head>
+<body>
+<div class="the">
+  <h1>😕 Không tìm thấy trang</h1>
+  <p><a href="/NopbaiKt/">Về trang nộp bài</a> · <a href="/NopbaiKt/giao_vien.html">Trang giáo viên</a></p>
+</div>
+</body>
+</html>
