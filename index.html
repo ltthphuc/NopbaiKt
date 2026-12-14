@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nộp bài trực tuyến</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="khung">
+  <header class="dau">
+    <div class="logo" aria-hidden="true">📤</div>
+    <div>
+      <h1 id="tieuDe">Nộp bài trực tuyến</h1>
+      <p id="truong" class="phu"></p>
+    </div>
+  </header>
+
+  <div id="baoThu" class="bao bao-thu" hidden>Chế độ THỬ: không gửi file lên GitHub.</div>
+  <div id="baoCauHinh" class="bao bao-loi" hidden></div>
+  <div id="dotNop" class="bao bao-dot" hidden></div>
+
+  <form id="form" novalidate>
+    <section class="the">
+      <h2><span class="so">1</span> Thông tin học sinh</h2>
+      <div class="hang">
+        <label class="o o-ten">Họ và tên
+          <input id="hoTen" type="text" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn An" maxlength="60" required>
+        </label>
+        <label class="o o-lop">Lớp
+          <select id="lop" required><option value="">— Chọn lớp —</option></select>
+        </label>
+      </div>
+    </section>
+
+    <section class="the">
+      <h2><span class="so">2</span> Chọn file</h2>
+      <div id="vung" class="vung">
+        <div class="vung-icon" aria-hidden="true">📁</div>
+        <div class="nut-chon">
+          <label for="chonFile" tabindex="0" class="nut nut-chinh nut-file">📄 Chọn file trên máy</label>
+          <label for="chonThuMuc" tabindex="0" class="nut nut-phu nut-file chi-may-tinh">🗂️ Chọn cả thư mục</label>
+          <label for="chupAnh" tabindex="0" class="nut nut-phu nut-file chi-dien-thoai">📷 Chụp ảnh bài làm</label>
+        </div>
+        <div class="chi-may-tinh keo-tha">hoặc kéo thả file / thư mục vào khung này</div>
+        <div class="phu" id="ghiChuFile">Chọn được nhiều file một lúc, chọn thêm nhiều lần. Mỗi file tối đa 100 MB.</div>
+      </div>
+      <input id="chonFile" class="an-input" type="file" multiple>
+      <input id="chonThuMuc" class="an-input" type="file" multiple webkitdirectory directory>
+      <input id="chupAnh" class="an-input" type="file" accept="image/*" capture="environment">
+      <div id="baoFile" class="bao bao-loi" hidden></div>
+
+      <ul id="dsFile" class="ds-file"></ul>
+      <div id="tongFile" class="tong" hidden></div>
+    </section>
+
+    <div class="nut-hang">
+      <button type="button" id="nutXoaHet" class="nut nut-phu" hidden>Bỏ hết file</button>
+      <button type="submit" id="nutNop" class="nut nut-chinh" disabled>Nộp bài</button>
+    </div>
+    <div id="trangThai" class="trang-thai" hidden></div>
+  </form>
+
+  <section id="ketQua" class="the ket-qua" hidden>
+    <div class="ok-icon" aria-hidden="true">✅</div>
+    <h2>Đã nộp bài thành công!</h2>
+    <p id="ketQuaTom"></p>
+    <ul id="ketQuaDs" class="ds-xong"></ul>
+    <button type="button" id="nutNopTiep" class="nut nut-chinh">Nộp thêm bài khác</button>
+  </section>
+
+  <section id="lichSuKhung" class="the" hidden>
+    <h2>Các lần đã nộp trên máy này</h2>
+    <ul id="lichSu" class="lich-su"></ul>
+  </section>
+  <footer class="chan"><a href="giao_vien.html">Trang giáo viên</a></footer>
+</main>
+
+<script src="config.js"></script>
+<script src="github.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

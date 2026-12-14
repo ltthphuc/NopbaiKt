@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt trang nộp bài (giáo viên)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .luoi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .luoi .rong { grid-column: 1 / 3; }
+  input[type=password], input[type=number] { font: inherit; padding: 11px 12px; border: 1px solid var(--vien); border-radius: 10px; font-weight: 400; }
+  textarea { width: 100%; min-height: 330px; font: 13px/1.45 Consolas, monospace; padding: 12px; border: 1px solid var(--vien); border-radius: 10px; }
+  .ok { color: var(--ok); }
+  ol li { margin-bottom: 6px; }
+  @media (max-width: 560px) { .luoi { grid-template-columns: 1fr; } .luoi .rong { grid-column: 1; } }
+</style>
+</head>
+<body>
+<main class="khung">
+  <header class="dau">
+    <div class="logo" aria-hidden="true">⚙️</div>
+    <div><h1>Cài đặt trang nộp bài</h1><p class="phu">Dành cho giáo viên — trang này chỉ chạy trên máy bạn, không gửi token đi đâu ngoài GitHub.</p></div>
+  </header>
+
+  <section class="the">
+    <h2><span class="so">1</span> Chuẩn bị trên GitHub</h2>
+    <ol>
+      <li>Tạo một kho <b>riêng để lưu bài</b> (ví dụ <code>nop-bai-2026</code>), chọn <b>Private</b> và tích <b>Add a README file</b>.</li>
+      <li>Vào <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub › Settings › Fine-grained tokens › Generate new token</a>:
+        <i>Repository access</i> = <b>Only select repositories</b> → chỉ chọn kho lưu bài;
+        <i>Permissions › Contents</i> = <b>Read and write</b>; đặt hạn dùng (ví dụ hết năm học).</li>
+      <li>Dán token vào ô bên dưới, bấm <b>Kiểm tra</b>.</li>
+    </ol>
+  </section>
+
+  <section class="the">
+    <h2><span class="so">2</span> Thông tin</h2>
+    <div class="luoi">
+      <label class="o rong">Tiêu đề trang <input id="tieuDe" type="text" value="Nộp bài trực tuyến"></label>
+      <label class="o rong">Trường / ghi chú dưới tiêu đề <input id="truong" type="text" value="THCS Lê Thánh Tông"></label>
+      <label class="o">Tài khoản GitHub (owner) <input id="owner" type="text" placeholder="ltthphuc"></label>
+      <label class="o">Tên kho lưu bài <input id="repo" type="text" placeholder="nop-bai-2026"></label>
+      <label class="o">Nhánh <input id="branch" type="text" value="main"></label>
+      <label class="o">Thư mục gốc trong kho <input id="thuMuc" type="text" value="nop_bai"></label>
+      <label class="o">Tối đa mỗi file (MB, ≤ 100) <input id="toiDaMB" type="number" min="1" max="100" value="100"></label>
+      <label class="o">Đuôi file cho phép (cách nhau dấu phẩy, trống = mọi loại) <input id="duoi" type="text" placeholder=".docx, .pptx, .py"></label>
+      <label class="o rong">Danh sách lớp cho học sinh chọn (cách nhau dấu phẩy) <input id="dsLop" type="text" value="9A1, 9A2, 9A3, 9A4, 9A5, 9A6, 9A7, 9A8, 9A9"></label>
+      <label class="o rong">Token GitHub (github_pat_…) <input id="token" type="password" autocomplete="off"></label>
+    </div>
+    <div class="nut-hang" style="margin-top:14px">
+      <button type="button" id="nutKiemTra" class="nut nut-phu">Kiểm tra kết nối</button>
+      <button type="button" id="nutTao" class="nut nut-chinh">Tạo config.js</button>
+    </div>
+    <div id="kq" class="trang-thai" hidden></div>
+  </section>
+
+  <section class="the" id="khungCfg" hidden>
+    <h2><span class="so">3</span> Thay nội dung file <code>config.js</code></h2>
+    <p class="phu">Chép toàn bộ nội dung dưới đây đè vào <code>config.js</code> (hoặc bấm Tải về), rồi đưa thư mục trang lên GitHub Pages.</p>
+    <textarea id="cfg" readonly></textarea>
+    <div class="nut-hang" style="margin-top:10px">
+      <button type="button" id="nutChep" class="nut nut-phu">Chép</button>
+      <button type="button" id="nutTai" class="nut nut-chinh">Tải config.js</button>
+    </div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="github.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const C = window.CONFIG || {};
+  // Điền sẵn từ config.js hiện có
+  if (C.tieuDe) $('tieuDe').value = C.tieuDe;
+  if (C.truong != null) $('truong').value = C.truong;
+  if (C.owner && !/^TEN_/.test(C.owner)) $('owner').value = C.owner;
+  if (C.repo && !/^TEN_/.test(C.repo)) $('repo').value = C.repo;
+  if (C.branch) $('branch').value = C.branch;
+  if (C.thuMuc) $('thuMuc').value = C.thuMuc;
+  if (C.toiDaMB) $('toiDaMB').value = C.toiDaMB;
+  if (C.dsLop) $('dsLop').value = C.dsLop.join(', ');
+  if (C.duoiChoPhep) $('duoi').value = C.duoiChoPhep.join(', ');
+
+  const ds = s => s.split(',').map(x => x.trim()).filter(Boolean);
+  function doc() {
+    return {
+      tieuDe: $('tieuDe').value.trim(), truong: $('truong').value.trim(),
+      owner: $('owner').value.trim(), repo: $('repo').value.trim(),
+      branch: $('branch').value.trim() || 'main', thuMuc: $('thuMuc').value.trim().replace(/^\/+|\/+$/g, ''),
+      toiDaMB: Math.max(1, Math.min(100, parseInt($('toiDaMB').value, 10) || 100)),
+      dsLop: ds($('dsLop').value).map(x => x.toUpperCase()),
+      duoiChoPhep: ds($('duoi').value).map(x => (x.startsWith('.') ? x : '.' + x).toLowerCase()),
+      token: $('token').value.trim()
+    };
+  }
+  function bao(t, loi) { const k = $('kq'); k.hidden = false; k.textContent = t; k.className = 'trang-thai' + (loi ? ' loi' : ' ok'); }
+
+  $('nutKiemTra').onclick = async () => {
+    const v = doc();
+    if (!v.owner || !v.repo || !v.token) return bao('Cần nhập tài khoản, tên kho và token.', true);
+    bao('Đang kiểm tra…');
+    try {
+      const r = await GH.kiemTra(v);
+      bao(`✔ Kết nối được kho ${r.full_name} (${r.private ? 'Private' : 'CÔNG KHAI — nên đổi sang Private'}), có quyền ghi.`, false);
+    } catch (e) {
+      bao('✖ ' + (e.status === 401 ? 'Token sai hoặc hết hạn.' : e.status === 404 ? 'Không thấy kho (sai tên, hoặc token chưa được cấp quyền kho này).' : e.message), true);
+    }
+  };
+
+  $('nutTao').onclick = () => {
+    const v = doc();
+    if (!v.owner || !v.repo || !v.token) return bao('Cần nhập tài khoản, tên kho và token.', true);
+    const J = x => JSON.stringify(x);
+    const s = `// ===== CẤU HÌNH TRANG NỘP BÀI (tạo bằng cai_dat.html ${new Date().toLocaleString('vi-VN')}) =====
+window.CONFIG = {
+  tieuDe: ${J(v.tieuDe)},
+  truong: ${J(v.truong)},
+  owner: ${J(v.owner)},
+  repo: ${J(v.repo)},
+  branch: ${J(v.branch)},
+  thuMuc: ${J(v.thuMuc)},
+  tokenMa: ${J(GH.maHoa(v.token))},
+  toiDaMB: ${v.toiDaMB},
+  dsLop: ${J(v.dsLop)},
+  duoiChoPhep: ${J(v.duoiChoPhep)}
+};
+`;
+    $('cfg').value = s;
+    $('khungCfg').hidden = false;
+    $('khungCfg').scrollIntoView({ behavior: 'smooth' });
+  };
+  $('nutChep').onclick = () => { navigator.clipboard.writeText($('cfg').value); $('nutChep').textContent = 'Đã chép ✔'; };
+  $('nutTai').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$('cfg').value], { type: 'text/javascript' }));
+    a.download = 'config.js'; a.click();
+  };
+})();
+</script>
+</body>
+</html>

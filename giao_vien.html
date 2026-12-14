@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Trang giáo viên – Nộp bài</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="giao_vien.css">
+</head>
+<body>
+<main class="khung rong">
+  <header class="dau">
+    <div class="logo" aria-hidden="true">🧑‍🏫</div>
+    <div class="dau-chu">
+      <h1>Trang giáo viên</h1>
+      <p class="phu" id="truong"></p>
+    </div>
+    <button type="button" id="nutThoat" class="nut nut-phu nut-nho" hidden>Đăng xuất</button>
+  </header>
+  <div id="baoThu" class="bao bao-thu" hidden>Chế độ THỬ: dữ liệu giả trên máy này, không đụng tới GitHub.</div>
+
+  <!-- ===== Đăng nhập ===== -->
+  <section id="khungDangNhap" class="the dang-nhap">
+    <h2>🔒 Đăng nhập</h2>
+    <form id="formDN">
+      <label class="o">Tên đăng nhập <input id="dnTen" type="text" autocomplete="username" required></label>
+      <label class="o">Mật khẩu <input id="dnMk" type="password" autocomplete="current-password" required></label>
+      <div id="dnLoi" class="bao bao-loi" hidden>Sai tên đăng nhập hoặc mật khẩu.</div>
+      <button type="submit" class="nut nut-chinh nut-full">Đăng nhập</button>
+    </form>
+    <p class="phu canh-giua"><a href="index.html">← Về trang nộp bài</a></p>
+  </section>
+
+  <div id="khungGV" hidden>
+    <!-- ===== Thư mục lưu bài ===== -->
+    <section class="the">
+      <h2>📂 Thư mục lưu bài (đợt nộp)</h2>
+      <div class="hien-tai">
+        <div>Học sinh đang nộp vào thư mục: <b id="dotHienTai" class="ten-dot">…</b></div>
+        <div id="trangThaiMo" class="nhan"></div>
+        <button type="button" id="nutKhoa" class="nut nut-phu nut-nho">…</button>
+      </div>
+
+      <div class="hai-cot">
+        <div class="khoi">
+          <h3>Tạo thư mục mới</h3>
+          <p class="phu">Bấm <b>Tạo thư mục</b>: từ lúc này mọi bài học sinh nộp sẽ nằm trong thư mục đó.</p>
+          <div class="hang-nut">
+            <input id="tenMoi" type="text" placeholder="Ví dụ: KTTXv2" maxlength="40">
+            <button type="button" id="nutTao" class="nut nut-chinh">Tạo thư mục</button>
+          </div>
+        </div>
+        <div class="khoi">
+          <h3>Chọn nơi lưu trữ</h3>
+          <p class="phu">Chọn một thư mục đã có để học sinh nộp tiếp vào đó.</p>
+          <div class="hang-nut">
+            <select id="chonNoiLuu"></select>
+            <button type="button" id="nutDatNoiLuu" class="nut nut-phu">Lưu bài vào đây</button>
+          </div>
+        </div>
+      </div>
+      <div id="baoDot" class="trang-thai" hidden></div>
+    </section>
+
+    <!-- ===== Thống kê ===== -->
+    <section class="the">
+      <h2>📊 Thống kê bài nộp</h2>
+      <div class="loc">
+        <label class="o">Thống kê thư mục <select id="chonThongKe"></select></label>
+        <label class="o">Lớp <select id="chonLop"></select></label>
+        <label class="o o-tim">Tìm tên học sinh / tên file <input id="tim" type="text" placeholder="Gõ để lọc…"></label>
+        <div class="loc-nut">
+          <button type="button" id="nutLamMoi" class="nut nut-phu">↻ Làm mới</button>
+          <button type="button" id="nutXuat" class="nut nut-phu">⬇ Xuất Excel</button>
+        </div>
+      </div>
+      <div id="baoTK" class="trang-thai" hidden></div>
+
+      <div class="the-so">
+        <div><span id="soHS">0</span><small>học sinh đã nộp</small></div>
+        <div><span id="soFile">0</span><small>file</small></div>
+        <div><span id="soDL">0 B</span><small>tổng dung lượng</small></div>
+      </div>
+
+      <h3>Theo lớp</h3>
+      <div class="cuon">
+        <table class="bang" id="bangLop">
+          <thead><tr><th>Lớp</th><th class="phai">Số HS đã nộp</th><th class="phai">Số file</th><th class="phai">Dung lượng</th><th>Lần nộp cuối</th></tr></thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+
+      <h3 id="tieuDeDs">Danh sách file đã nộp</h3>
+      <div id="dsHS"></div>
+    </section>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="github.js"></script>
+<script src="giao_vien.js"></script>
+</body>
+</html>

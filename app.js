@@ -1,0 +1,321 @@
+(function () {
+  'use strict';
+  const C = window.CONFIG || {};
+  const $ = id => document.getElementById(id);
+  const THU = new URLSearchParams(location.search).get('backend') === 'local';
+  const TOI_DA = (C.toiDaMB || 100) * 1024 * 1024;
+  const DUOI = (C.duoiChoPhep || []).map(d => d.toLowerCase());
+
+  let ds = [];          // [{file, id}]
+  let dangNop = false;
+  let soId = 0;
+
+  // ---------- Tiện ích ----------
+  function coFile(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1).replace('.0', '') + ' KB';
+    return (n / 1024 / 1024).toFixed(1).replace('.0', '') + ' MB';
+  }
+  function boDau(s) {
+    return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+  }
+  // Tên an toàn cho đường dẫn trong kho (không dấu, không ký tự lạ)
+  // Tên an toàn cho đường dẫn trong kho: GIỮ chữ tiếng Việt có dấu, bỏ ký tự Windows không cho phép
+  function tenAnToan(s, giuCham) {
+    const re = giuCham ? /[^\p{L}\p{N}._-]+/gu : /[^\p{L}\p{N}-]+/gu;
+    return s.normalize('NFC').trim().replace(re, '_').replace(/_+/g, '_').replace(/^[_.]+|[_.]+$/g, '') || 'file';
+  }
+  function chuanTen(s) {
+    return s.replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+  }
+  function icon(ten) {
+    const d = (ten.split('.').pop() || '').toLowerCase();
+    if (['doc', 'docx', 'odt', 'txt', 'pdf', 'rtf'].includes(d)) return '📄';
+    if (['ppt', 'pptx', 'odp'].includes(d)) return '📊';
+    if (['xls', 'xlsx', 'ods', 'csv'].includes(d)) return '📈';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic'].includes(d)) return '🖼️';
+    if (['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(d)) return '🎬';
+    if (['mp3', 'wav', 'm4a', 'ogg'].includes(d)) return '🎵';
+    if (['zip', 'rar', '7z'].includes(d)) return '🗜️';
+    if (['py', 'cpp', 'c', 'js', 'html', 'sb3', 'java'].includes(d)) return '💻';
+    return '📎';
+  }
+  function hai(n) { return String(n).padStart(2, '0'); }
+  function nhanThoiGian(d) {
+    return `${d.getFullYear()}-${hai(d.getMonth() + 1)}-${hai(d.getDate())}_${hai(d.getHours())}-${hai(d.getMinutes())}-${hai(d.getSeconds())}`;
+  }
+  function escHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- Khởi tạo ----------
+  document.title = C.tieuDe || document.title;
+  $('tieuDe').textContent = C.tieuDe || 'Nộp bài trực tuyến';
+  $('truong').textContent = C.truong || '';
+  (C.dsLop || []).forEach(l => { const o = document.createElement('option'); o.value = o.textContent = l; $('lop').appendChild(o); });
+  let ghiChu = `Chọn được nhiều file một lúc, chọn thêm nhiều lần. Mỗi file tối đa ${C.toiDaMB || 100} MB.`;
+  if (DUOI.length) {
+    ghiChu += ' Loại file: ' + DUOI.join(', ');
+    $('chonFile').accept = DUOI.join(',');
+  }
+  $('ghiChuFile').textContent = ghiChu;
+
+  const cfg = {
+    owner: C.owner, repo: C.repo, branch: C.branch || 'main',
+    token: window.GH.giaiMa(C.tokenMa || '')
+  };
+  const kho = window.GH.moKho(cfg, THU);
+  let dot = C.thuMuc || 'nop_bai', moNop = true;
+  function veDot() {
+    $('dotNop').hidden = false;
+    $('dotNop').className = 'bao ' + (moNop ? 'bao-dot' : 'bao-loi');
+    $('dotNop').innerHTML = moNop ? `Đợt nộp bài: <b>${escHtml(dot)}</b>` : `Giáo viên đã <b>khóa nộp bài</b> (đợt ${escHtml(dot)}).`;
+  }
+  // Đọc thư mục đợt nộp hiện tại do giáo viên đặt (file cau_hinh.json trong kho lưu bài)
+  async function docDot() {
+    const ch = await kho.layCauHinh();
+    if (ch && ch.thuMuc) dot = ch.thuMuc;
+    moNop = !(ch && ch.moNop === false);
+    veDot();
+  }
+  if (THU) $('baoThu').hidden = false;
+  else if (!cfg.token || !C.owner || /^TEN_/.test(C.owner) || !C.repo || /^TEN_/.test(C.repo)) {
+    $('baoCauHinh').textContent = 'Trang chưa được giáo viên cài đặt (thiếu kho GitHub hoặc mã truy cập trong config.js). Hãy báo giáo viên.';
+    $('baoCauHinh').hidden = false;
+  }
+
+  // Nhớ tên + lớp trên máy
+  try {
+    const n = JSON.parse(localStorage.getItem('nopbai_nguoi') || '{}');
+    if (n.hoTen) $('hoTen').value = n.hoTen;
+    if (n.lop && (C.dsLop || []).includes(n.lop)) $('lop').value = n.lop;
+  } catch (e) { /* bỏ qua */ }
+
+  // ---------- Chọn file ----------
+  function baoFile(msgs) {
+    const b = $('baoFile');
+    if (!msgs.length) { b.hidden = true; return; }
+    b.innerHTML = msgs.map(escHtml).join('<br>');
+    b.hidden = false;
+  }
+
+  function themFile(files, rels) {
+    if (dangNop) return;
+    const loi = [];
+    let boQuaAn = 0;
+    files.forEach((f, k) => {
+      const rel = (rels && rels[k]) || f.webkitRelativePath || f.name;
+      // Bỏ file ẩn / file hệ thống khi chọn cả thư mục
+      if (rel !== f.name && /(^|\/)(\.|~\$|Thumbs\.db$|desktop\.ini$)/i.test(rel)) { boQuaAn++; return; }
+      them1(f, rel, loi);
+    });
+    if (boQuaAn) loi.push(`Đã bỏ qua ${boQuaAn} file ẩn/file hệ thống trong thư mục.`);
+    if (loi.length > 8) loi.splice(8, loi.length, `… và ${loi.length - 8} thông báo khác.`);
+    baoFile(loi);
+    veDs();
+  }
+
+  function them1(f, rel, loi) {
+    const duoi = '.' + (f.name.split('.').pop() || '').toLowerCase();
+    if (f.size > TOI_DA) { loi.push(`“${rel}” nặng ${coFile(f.size)} — vượt quá ${C.toiDaMB || 100} MB, không nộp được.`); return; }
+    if (f.size === 0) { loi.push(`“${rel}” là file rỗng (0 byte) hoặc là thư mục — bỏ qua.`); return; }
+    if (DUOI.length && !DUOI.includes(duoi)) { loi.push(`“${rel}”: loại file không được phép.`); return; }
+    if (ds.some(x => x.rel === rel && x.file.size === f.size && x.file.lastModified === f.lastModified)) {
+      loi.push(`“${rel}” đã có trong danh sách.`); return;
+    }
+    ds.push({ file: f, rel, id: ++soId });
+  }
+
+  function veDs() {
+    const ul = $('dsFile');
+    ul.innerHTML = '';
+    for (const x of ds) {
+      const li = document.createElement('li');
+      li.dataset.id = x.id;
+      li.innerHTML = `<span class="icon-file">${icon(x.file.name)}</span>
+        <span class="ten" title="${escHtml(x.rel)}">${x.rel !== x.file.name ? `<span class="thu-muc">${escHtml(x.rel.slice(0, x.rel.length - x.file.name.length))}</span>` : ''}${escHtml(x.file.name)}</span>
+        <span class="co">${coFile(x.file.size)}</span>
+        <button type="button" class="bo" title="Bỏ file này" aria-label="Bỏ file ${escHtml(x.file.name)}">✕</button>
+        <span class="thanh" hidden><i></i></span>`;
+      li.querySelector('.bo').onclick = () => { ds = ds.filter(y => y.id !== x.id); baoFile([]); veDs(); };
+      if (dangNop) li.querySelector('.bo').hidden = true;
+      ul.appendChild(li);
+    }
+    const tong = ds.reduce((s, x) => s + x.file.size, 0);
+    $('tongFile').hidden = !ds.length;
+    $('tongFile').textContent = `${ds.length} file · tổng ${coFile(tong)}`;
+    $('nutXoaHet').hidden = ds.length < 2 || dangNop;
+    $('nutNop').disabled = !ds.length || dangNop;
+    $('nutNop').textContent = ds.length ? `Nộp bài (${ds.length} file)` : 'Nộp bài';
+  }
+
+  const vung = $('vung');
+  vung.querySelectorAll('label.nut-file').forEach(l => l.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(l.htmlFor).click(); }
+  }));
+  // Trình duyệt không hỗ trợ chọn thư mục thì ẩn nút đó
+  if (!('webkitdirectory' in document.createElement('input'))) vung.querySelector('label[for=chonThuMuc]').remove();
+  $('chonFile').onchange = e => { themFile(Array.from(e.target.files)); e.target.value = ''; };
+  $('chonThuMuc').onchange = e => { themFile(Array.from(e.target.files)); e.target.value = ''; };
+  // Ảnh chụp trên điện thoại thường cùng tên "image.jpg" → đặt tên theo giờ chụp
+  $('chupAnh').onchange = e => {
+    const d = new Date();
+    themFile(Array.from(e.target.files).map((f, k) => {
+      const duoi = (f.name.match(/\.[A-Za-z0-9]+$/) || ['.jpg'])[0];
+      const ten = `Anh_chup_${hai(d.getHours())}-${hai(d.getMinutes())}-${hai(d.getSeconds())}${k ? '_' + k : ''}${duoi}`;
+      return new File([f], ten, { type: f.type, lastModified: f.lastModified });
+    }));
+    e.target.value = '';
+  };
+  ['dragenter', 'dragover'].forEach(t => vung.addEventListener(t, e => { e.preventDefault(); vung.classList.add('keo'); }));
+  ['dragleave', 'drop'].forEach(t => vung.addEventListener(t, e => { e.preventDefault(); vung.classList.remove('keo'); }));
+
+  // Kéo thả: đọc được cả thư mục (kèm thư mục con)
+  function docEntry(entry, duongDan) {
+    return new Promise(resolve => {
+      if (entry.isFile) {
+        entry.file(f => resolve([{ f, rel: duongDan + f.name }]), () => resolve([]));
+      } else if (entry.isDirectory) {
+        const r = entry.createReader(), tat = [];
+        const doc = () => r.readEntries(async ds2 => {
+          if (!ds2.length) {
+            const con = await Promise.all(tat.map(x => docEntry(x, duongDan + entry.name + '/')));
+            resolve(con.flat());
+          } else { tat.push(...ds2); doc(); }
+        }, () => resolve([]));
+        doc();
+      } else resolve([]);
+    });
+  }
+  vung.addEventListener('drop', async e => {
+    if (dangNop) return;
+    const items = Array.from(e.dataTransfer.items || []);
+    const entries = items.map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length && entries.some(x => x.isDirectory)) {
+      const ds2 = (await Promise.all(entries.map(x => docEntry(x, '')))).flat();
+      themFile(ds2.map(x => x.f), ds2.map(x => x.rel));
+    } else themFile(Array.from(e.dataTransfer.files || []));
+  });
+  // Thả file ra ngoài vùng thì không để trình duyệt mở file đó
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => e.preventDefault());
+  $('nutXoaHet').onclick = () => { ds = []; baoFile([]); veDs(); };
+
+  ['hoTen', 'lop'].forEach(id => ['input', 'change'].forEach(t => $(id).addEventListener(t, () => $(id).classList.remove('sai'))));
+
+  // ---------- Nộp ----------
+  function trangThai(text, loi) {
+    const t = $('trangThai');
+    t.hidden = !text;
+    t.textContent = text || '';
+    t.classList.toggle('loi', !!loi);
+  }
+
+  function dichLoi(e) {
+    const s = e.status;
+    if (s === 401) return 'Mã truy cập GitHub sai hoặc đã hết hạn. Hãy báo giáo viên.';
+    if (s === 403) return 'GitHub từ chối (không có quyền ghi hoặc đang bị giới hạn). Thử lại sau ít phút hoặc báo giáo viên.';
+    if (s === 404) return 'Không tìm thấy kho lưu bài. Hãy báo giáo viên.';
+    if (s === 409) return 'Kho lưu bài đang trống, giáo viên cần tạo README. Hãy báo giáo viên.';
+    if (s === 413 || s === 422 && /too large|size/i.test(e.message)) return 'File quá lớn, GitHub không nhận.';
+    if (s === 0) return 'Mất kết nối mạng. Kiểm tra mạng rồi bấm Nộp bài lần nữa.';
+    return 'Lỗi: ' + e.message;
+  }
+
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    if (dangNop || !ds.length) return;
+    const hoTen = chuanTen($('hoTen').value);
+    const lop = $('lop').value;
+    let thieu = false;
+    if (hoTen.length < 2) { $('hoTen').classList.add('sai'); thieu = true; }
+    if (!lop) { $('lop').classList.add('sai'); thieu = true; }
+    if (thieu) { trangThai('Hãy nhập họ tên và chọn lớp.', true); ($('hoTen').value.trim() ? $('lop') : $('hoTen')).focus(); return; }
+    if (!THU && !$('baoCauHinh').hidden) { trangThai('Trang chưa được cài đặt, chưa nộp được.', true); return; }
+    $('hoTen').value = hoTen; $('lop').value = lop;
+    localStorage.setItem('nopbai_nguoi', JSON.stringify({ hoTen, lop }));
+
+    // Lấy lại đợt nộp mới nhất ngay trước khi nộp (giáo viên có thể vừa đổi)
+    trangThai('Đang kiểm tra đợt nộp…');
+    try { await docDot(); } catch (err) { trangThai(dichLoi(err), true); return; }
+    if (!moNop) { trangThai('Giáo viên đã khóa nộp bài, chưa nộp được.', true); return; }
+    // Đường dẫn: <thư mục đợt>/<LỚP>/<Họ_Tên>/<ngày-giờ>_<file>
+    const tg = nhanThoiGian(new Date());
+    const goc = [dot, tenAnToan(lop), tenAnToan(hoTen)].join('/');
+    const daDung = new Set();
+    // File lẻ: <goc>/<tg>_<file> ; chọn cả thư mục: <goc>/<tg>_<thư mục>/<thư mục con>/<file>
+    const gui = ds.map(x => {
+      const phan = x.rel.split('/').filter(Boolean).map((p, k, a) => tenAnToan(p, k === a.length - 1));
+      phan[0] = `${tg}_${phan[0]}`;
+      let p = phan.join('/');
+      const cham = p.lastIndexOf('.');
+      const than = cham > p.lastIndexOf('/') + 1 ? p.slice(0, cham) : p, duoi = than === p ? '' : p.slice(cham);
+      for (let k = 2; daDung.has(p.toLowerCase()); k++) p = `${than}_${k}${duoi}`;
+      daDung.add(p.toLowerCase());
+      return { file: x.file, rel: x.rel, id: x.id, path: `${goc}/${p}` };
+    });
+    const message = `Nộp bài: ${hoTen} - ${lop} (${gui.length} file)\n\n` + gui.map(g => '- ' + g.rel).join('\n');
+
+    dangNop = true;
+    veDs();
+    vung.style.opacity = .5; vung.style.pointerEvents = 'none';
+    ['hoTen', 'lop', 'chonFile', 'chonThuMuc', 'chupAnh'].forEach(id => $(id).disabled = true);
+    const li = id => $('dsFile').querySelector(`li[data-id="${id}"]`);
+    gui.forEach(g => { li(g.id).querySelector('.thanh').hidden = false; });
+    $('nutNop').textContent = 'Đang nộp…';
+    window.onbeforeunload = () => 'Đang nộp bài, rời trang sẽ mất bài.';
+
+    let buocText = '';
+    const ev = {
+      buoc: t => { buocText = t; trangThai(t); },
+      tien: (i, a, b) => { li(gui[i].id).querySelector('.thanh > i').style.width = Math.round(a / b * 100) + '%'; },
+      xongFile: i => { const l = li(gui[i].id); l.classList.add('xong'); l.querySelector('.thanh > i').style.width = '100%'; },
+      cho: g => trangThai(g ? `GitHub đang bận, tự thử lại sau ${g} giây…` : buocText)
+    };
+    try {
+      await kho.nop(gui, message, ev);
+      // Thành công
+      const lich = JSON.parse(localStorage.getItem('nopbai_lichsu') || '[]');
+      lich.unshift({ t: Date.now(), hoTen, lop, files: gui.map(g => g.rel) });
+      localStorage.setItem('nopbai_lichsu', JSON.stringify(lich.slice(0, 30)));
+      $('ketQuaTom').textContent = `${hoTen} – lớp ${lop} đã nộp ${gui.length} file lúc ${new Date().toLocaleString('vi-VN')}.`;
+      $('ketQuaDs').innerHTML = gui.map(g => `<li>${icon(g.file.name)} ${escHtml(g.rel)} <span class="phu">(${coFile(g.file.size)})</span></li>`).join('');
+      $('form').hidden = true;
+      $('ketQua').hidden = false;
+      ds = [];
+      trangThai('');
+      veLichSu();
+      $('ketQua').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      console.error(err);
+      trangThai(dichLoi(err) + ' (Bài CHƯA được nộp — danh sách file vẫn giữ nguyên.)', true);
+      gui.forEach(g => { const l = li(g.id); l.classList.remove('xong'); l.querySelector('.thanh').hidden = true; });
+    } finally {
+      dangNop = false;
+      window.onbeforeunload = null;
+      vung.style.opacity = ''; vung.style.pointerEvents = '';
+      ['hoTen', 'lop', 'chonFile', 'chonThuMuc', 'chupAnh'].forEach(id => $(id).disabled = false);
+      veDs();
+    }
+  };
+
+  $('nutNopTiep').onclick = () => {
+    $('ketQua').hidden = true;
+    $('form').hidden = false;
+    veDs();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  function veLichSu() {
+    let lich = [];
+    try { lich = JSON.parse(localStorage.getItem('nopbai_lichsu') || '[]'); } catch (e) { /* bỏ qua */ }
+    $('lichSuKhung').hidden = !lich.length;
+    $('lichSu').innerHTML = lich.map(l =>
+      `<li><span class="tg">${new Date(l.t).toLocaleString('vi-VN')}</span> — <b>${escHtml(l.hoTen)}</b> (${escHtml(l.lop)}): ${l.files.map(escHtml).join(', ')}</li>`
+    ).join('');
+  }
+
+  veDs();
+  veLichSu();
+  if (THU || $('baoCauHinh').hidden) docDot().catch(e => console.warn('Không đọc được đợt nộp', e));
+})();
