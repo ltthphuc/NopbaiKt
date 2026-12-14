@@ -16,6 +16,7 @@
       <h1>Trang giáo viên</h1>
       <p class="phu" id="truong"></p>
     </div>
+    <button type="button" id="nutKetNoi" class="nut nut-phu nut-nho" hidden title="Kết nối / đổi token GitHub">🔑</button>
     <button type="button" id="nutThoat" class="nut nut-phu nut-nho" hidden>Đăng xuất</button>
   </header>
   <div id="baoThu" class="bao bao-thu" hidden>Chế độ THỬ: dữ liệu giả trên máy này, không đụng tới GitHub.</div>
@@ -33,6 +34,26 @@
   </section>
 
   <div id="khungGV" hidden>
+    <!-- ===== Kết nối GitHub (cần 1 lần) ===== -->
+    <section class="the ket-noi" id="khungKetNoi" hidden>
+      <h2>🔑 Kết nối kho lưu bài trên GitHub</h2>
+      <p id="kn_lyDo" class="bao bao-loi">Trang chưa có mã truy cập (token) GitHub nên chưa tạo được thư mục, học sinh cũng chưa nộp được.</p>
+      <ol>
+        <li>Đăng nhập GitHub bằng tài khoản <b id="kn_owner"></b>, bấm
+          <a id="kn_link" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new">tạo token mới (Fine-grained)</a>.</li>
+        <li><i>Token name</i>: <code>NopbaiKt</code> · <i>Expiration</i>: chọn hết năm học ·
+          <i>Repository access</i>: <b>Only select repositories</b> → chọn <b id="kn_repo"></b>.</li>
+        <li><i>Permissions › Repository permissions › <b>Contents</b></i> = <b>Read and write</b> (không cấp gì khác) → <b>Generate token</b>, chép mã <code>github_pat_…</code>.</li>
+        <li>Dán vào ô dưới, bấm <b>Kiểm tra &amp; dùng</b> → trang giáo viên dùng được ngay trên máy này.</li>
+        <li>Bấm <b>Tải config.js</b>, lưu đè vào thư mục <code>40_Nop_Bai_GitHub</code> rồi chạy <code>Cap_Nhat_GitHub.bat</code> → học sinh nộp được.</li>
+      </ol>
+      <div class="hang-nut">
+        <input id="kn_token" type="password" placeholder="github_pat_…" autocomplete="off">
+        <button type="button" id="kn_kiemTra" class="nut nut-chinh">Kiểm tra &amp; dùng</button>
+        <button type="button" id="kn_tai" class="nut nut-phu" disabled>Tải config.js</button>
+      </div>
+      <div id="kn_bao" class="trang-thai" hidden></div>
+    </section>
     <!-- ===== Thư mục lưu bài ===== -->
     <section class="the">
       <h2>📂 Thư mục lưu bài (đợt nộp)</h2>
@@ -70,6 +91,7 @@
         <label class="o">Thống kê thư mục <select id="chonThongKe"></select></label>
         <label class="o">Lớp <select id="chonLop"></select></label>
         <label class="o o-tim">Tìm tên học sinh / tên file <input id="tim" type="text" placeholder="Gõ để lọc…"></label>
+        <label class="o o-so">Số lần nộp <select id="soLanToiThieu"></select></label>
         <label class="o-tick"><input type="checkbox" id="chiCanhBao"> Chỉ HS bị cảnh báo / đánh dấu</label>
         <div class="loc-nut">
           <button type="button" id="nutLamMoi" class="nut nut-phu">↻ Làm mới</button>
@@ -89,6 +111,11 @@
       <p class="phu">Mỗi lần nộp ghi kèm mã của trình duyệt trên máy tính / điện thoại.
         <b>Cùng thiết bị</b> = cùng mã đó (chắc chắn). <b>Nghi cùng thiết bị</b> = mã khác nhưng cấu hình máy giống hệt
         (có thể do dùng tab ẩn danh / xóa dữ liệu; các máy giống nhau trong phòng máy cũng có thể trùng — cần xem lại).</p>
+      <div class="hang-nguong">
+        <label>Chỉ thống kê thiết bị nộp cho
+          <select id="nguongHS"></select> học sinh trở lên</label>
+        <label>và tổng số lần nộp từ thiết bị đó từ <select id="nguongLan"></select> lần trở lên</label>
+      </div>
       <div id="dsChung"></div>
 
       <h3>Theo lớp</h3>

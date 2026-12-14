@@ -20,6 +20,21 @@
   let canhBao = {};      // goc -> {muc:'chac'|'nghi', voi:[tên HS khác]} cho thư mục đang thống kê
   let thietBiHS = {};    // goc -> [{tb, may}]
   const FILE_DD = 'danh_dau.json';
+  let soLanHS = {};      // khoaHS -> số lần nộp (số mốc thời gian khác nhau)
+
+  // Ngưỡng thống kê (nhớ trên máy)
+  const nguong = Object.assign({ hs: 2, lan: 1, soLan: 1 }, JSON.parse(localStorage.getItem('nopbai_nguong') || '{}'));
+  const dien = (id, tu, den, nhan) => {
+    $(id).innerHTML = Array.from({ length: den - tu + 1 }, (_, i) => tu + i).map(n => `<option value="${n}">${nhan(n)}</option>`).join('');
+  };
+  dien('nguongHS', 2, 10, n => n);
+  dien('nguongLan', 1, 20, n => n);
+  dien('soLanToiThieu', 1, 10, n => n === 1 ? 'Tất cả' : `≥ ${n} lần`);
+  $('nguongHS').value = nguong.hs; $('nguongLan').value = nguong.lan; $('soLanToiThieu').value = nguong.soLan;
+  function luuNguong() {
+    nguong.hs = +$('nguongHS').value; nguong.lan = +$('nguongLan').value; nguong.soLan = +$('soLanToiThieu').value;
+    localStorage.setItem('nopbai_nguong', JSON.stringify(nguong));
+  }
 
   // ---------- Tiện ích ----------
   function coFile(n) {
@@ -57,14 +72,64 @@
   $('truong').textContent = [C.truong, C.tieuDe].filter(Boolean).join(' · ');
   if (THU) $('baoThu').hidden = false;
 
+  // ---------- Kết nối GitHub (token) ----------
+  // Token trong config.js dùng chung cho học sinh; giáo viên có thể dán token riêng để dùng ngay trên máy này.
+  const KHOA_TK = 'nopbai_gv_token';
+  if (!cfg.token) cfg.token = window.GH.giaiMa(localStorage.getItem(KHOA_TK) || '');
+  $('kn_owner').textContent = C.owner || '';
+  $('kn_repo').textContent = `${C.owner}/${C.repo}`;
+  $('kn_link').href = 'https://github.com/settings/personal-access-tokens/new?name=NopbaiKt&description=' +
+    encodeURIComponent('Trang nộp bài NopbaiKt: ghi file vào kho ' + C.repo) + '&target_name=' + encodeURIComponent(C.owner || '') +
+    '&expires_in=365&contents=write';
+  function moKetNoi(lyDo) {
+    $('khungKetNoi').hidden = false;
+    $('kn_lyDo').hidden = !lyDo;
+    if (lyDo) $('kn_lyDo').textContent = lyDo;
+    if (!C.tokenMa) $('kn_tai').disabled = !cfg.token;
+    $('khungKetNoi').scrollIntoView({ behavior: 'smooth' });
+  }
+  function baoKN(t, kieu) { bao('kn_bao', t, kieu); }
+  $('kn_kiemTra').onclick = async () => {
+    const tk = $('kn_token').value.trim();
+    if (!/^(github_pat_|ghp_)/.test(tk)) { baoKN('Token phải bắt đầu bằng github_pat_ …', 'loi'); return; }
+    baoKN('Đang kiểm tra…');
+    try {
+      const r = await window.GH.kiemTra(Object.assign({}, cfg, { token: tk }));
+      cfg.token = tk;
+      localStorage.setItem(KHOA_TK, window.GH.maHoa(tk));
+      $('kn_tai').disabled = false;
+      $('kn_lyDo').hidden = true;
+      baoKN(`✔ Kết nối được kho ${r.full_name}${r.private ? '' : ' (CẢNH BÁO: kho đang CÔNG KHAI)'}. Trang giáo viên đã dùng được trên máy này. ` +
+        (C.tokenMa ? '' : 'Bấm "Tải config.js" để học sinh nộp được.'), 'ok');
+      bao('baoTK', '');
+      taiLai();
+    } catch (e) {
+      baoKN('✖ ' + (e.status === 401 ? 'Token sai hoặc đã hết hạn.' : e.status === 404 ? `Token chưa được cấp quyền kho ${C.owner}/${C.repo} (chọn đúng kho ở mục Repository access).` : e.message), 'loi');
+    }
+  };
+  // Tạo config.js mới (giữ mọi cài đặt hiện tại, chỉ thay token đã mã hóa)
+  $('kn_tai').onclick = () => {
+    const c = Object.assign({}, C, { tokenMa: window.GH.maHoa(cfg.token) });
+    const s = `// ===== CẤU HÌNH TRANG NỘP BÀI (tạo ở trang giáo viên ${new Date().toLocaleString('vi-VN')}) =====\nwindow.CONFIG = ${JSON.stringify(c, null, 2)};\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([s], { type: 'text/javascript' }));
+    a.download = 'config.js';
+    a.click();
+    baoKN('Đã tải config.js. Lưu đè vào thư mục 40_Nop_Bai_GitHub rồi chạy Cap_Nhat_GitHub.bat (khoảng 1 phút sau học sinh nộp được).', 'ok');
+  };
+  $('nutKetNoi').onclick = () => { if ($('khungKetNoi').hidden) moKetNoi(''); else $('khungKetNoi').hidden = true; };
+
   function vao() {
     $('khungDangNhap').hidden = true;
     $('khungGV').hidden = false;
     $('nutThoat').hidden = false;
-    if (!THU && (!cfg.token || /^TEN_/.test(C.owner || 'TEN_') || /^TEN_/.test(C.repo || 'TEN_'))) {
-      bao('baoTK', 'Trang chưa cài đặt kho GitHub / token trong config.js (dùng cai_dat.html).', 'loi');
+    $('nutKetNoi').hidden = THU;
+    if (!THU && !cfg.token) {
+      moKetNoi('Trang chưa có mã truy cập (token) GitHub nên chưa tạo được thư mục, học sinh cũng chưa nộp được. Làm theo 5 bước dưới (chỉ cần 1 lần).');
+      bao('baoTK', 'Chưa kết nối GitHub — xem khung "Kết nối kho lưu bài" ở trên.', 'loi');
       return;
     }
+    if (!THU && !C.tokenMa) moKetNoi('Trang giáo viên đang dùng token lưu trên máy này, nhưng config.js trên web chưa có token nên HỌC SINH CHƯA NỘP ĐƯỢC. Bấm "Tải config.js" (bước 5).');
     taiLai();
   }
   $('formDN').onsubmit = async e => {
@@ -95,6 +160,7 @@
     } catch (e) {
       console.error(e);
       bao('baoTK', 'Không tải được dữ liệu: ' + dichLoi(e), 'loi');
+      if (!THU && (e.status === 401 || e.status === 404)) moKetNoi('Token GitHub không dùng được (' + dichLoi(e) + ') — tạo token mới theo các bước dưới.');
     }
   }
 
@@ -169,6 +235,8 @@
   // ---------- Thống kê ----------
   // Đường dẫn bài nộp: <thư mục>/<LỚP>/<Họ_Tên>/<yyyy-mm-dd_hh-mm-ss>_<file hoặc thư mục>/...
   const gocCua = t => t.path.split('/').slice(0, 3).join('/');
+  // Cùng 1 học sinh dù gõ tên có dấu / không dấu: <lớp>|<tên bỏ dấu, chữ thường>
+  const khoaHS = goc => { const a = goc.split('/'); return a[1] + '|' + (a[2] || '').replace(/_/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim(); };
   function phanTich(x) {
     const a = x.path.split('/');
     if (a.length < 4) return null;
@@ -186,6 +254,10 @@
     if (lopChon && !dsLop.includes(lopChon)) lopChon = '';
     $('chonLop').innerHTML = '<option value="">Tất cả các lớp</option>' + dsLop.map(l => `<option>${esc(l)}</option>`).join('');
     $('chonLop').value = lopChon;
+    const moc = {};
+    tep.forEach(t => { const g = khoaHS(gocCua(t)); (moc[g] = moc[g] || new Set()).add(t.tg ? t.tg.getTime() : t.path); });
+    soLanHS = {};
+    Object.keys(moc).forEach(g => { soLanHS[g] = moc[g].size; });
     phanTichThietBi(dot);
     veBangLop(dsLop);
     veDsHS();
@@ -222,17 +294,17 @@
     const theoMay = gomTheo('may');
     Object.keys(theoMay).forEach(k => {
       const hs = hsCua(theoMay[k]);
-      if (hs.length >= 2) nhomTB.push({ muc: 'chac', ma: k, tb: theoMay[k][0].tb, hs });
+      if (hs.length >= nguong.hs && theoMay[k].length >= nguong.lan) nhomTB.push({ muc: 'chac', ma: k, tb: theoMay[k][0].tb, hs, lan: theoMay[k].length });
     });
     const theoVT = gomTheo('vt');
     Object.keys(theoVT).forEach(k => {
       const lan = theoVT[k];
       if (new Set(lan.map(x => x.may)).size < 2) return;      // cùng 1 mã máy → đã xét ở trên
       const hs = hsCua(lan);
-      if (hs.length < 2) return;
+      if (hs.length < nguong.hs || lan.length < nguong.lan) return;
       // bỏ qua nếu mọi HS đã nằm chung 1 nhóm "chắc chắn"
       if (nhomTB.some(g => g.muc === 'chac' && hs.every(h => g.hs.some(y => khoaTen(y) === khoaTen(h))))) return;
-      nhomTB.push({ muc: 'nghi', ma: k, tb: lan[0].tb, hs });
+      nhomTB.push({ muc: 'nghi', ma: k, tb: lan[0].tb, hs, lan: lan.length });
     });
     nhomTB.sort((a, b) => (a.muc === b.muc ? b.hs.length - a.hs.length : a.muc === 'chac' ? -1 : 1));
     nhomTB.forEach(g => g.hs.forEach(h => {
@@ -256,14 +328,15 @@
   }
   function veNhomTB() {
     $('soChung').textContent = nhomTB.filter(g => g.muc === 'chac').length;
+    $('soChung').nextElementSibling.textContent = `thiết bị nộp cho ≥ ${nguong.hs} học sinh`;
     if (!nhomTB.length) {
-      $('dsChung').innerHTML = `<div class="trong">${nhatKy.length ? 'Không có thiết bị nào nộp cho từ 2 học sinh trở lên trong thư mục này. 👍' : 'Chưa có dữ liệu thiết bị (chỉ có ở các lần nộp từ phiên bản này trở đi).'}</div>`;
+      $('dsChung').innerHTML = `<div class="trong">${nhatKy.length ? `Không có thiết bị nào nộp cho từ ${nguong.hs} học sinh trở lên${nguong.lan > 1 ? ` (và từ ${nguong.lan} lần nộp)` : ''} trong thư mục này. 👍` : 'Chưa có dữ liệu thiết bị (chỉ có ở các lần nộp từ phiên bản này trở đi).'}</div>`;
       return;
     }
     $('dsChung').innerHTML = nhomTB.map((g, i) => `<div class="nhom-tb ${g.muc}">
       <div class="dau-nhom"><span class="the-nhan ${g.muc}">${g.muc === 'chac' ? 'Cùng thiết bị' : 'Nghi cùng thiết bị'}</span>
         <span class="muc">${esc(g.tb || 'Không rõ thiết bị')}</span><span class="ma">#${esc(g.ma.slice(0, 6))}</span>
-        <span class="phu">${g.hs.length} học sinh</span>
+        <span class="phu">${g.hs.length} học sinh · ${g.lan} lần nộp</span>
         <button type="button" class="nut-tai" data-nhom="${i}">🚩 Đánh dấu cả nhóm</button></div>
       <table>${g.hs.map(h => `<tr><td><b>${esc(h.hs)}</b></td><td>${esc(h.lop)}</td><td>${h.lan} lần · ${h.file} file</td>
         <td class="an-dt phu">${ngayGioISO(h.dau)}${h.cuoi !== h.dau ? ' → ' + ngayGioISO(h.cuoi) : ''}</td><td style="text-align:right">${nutCo(h.gocs)}</td></tr>`).join('')}</table>
@@ -315,8 +388,9 @@
 
   function locTep() {
     const q = $('tim').value.trim().toLowerCase();
-    const chiCB = $('chiCanhBao').checked;
+    const chiCB = $('chiCanhBao').checked, minLan = nguong.soLan;
     return tep.filter(t => (!lopChon || t.lop === lopChon) &&
+      (minLan <= 1 || (soLanHS[khoaHS(gocCua(t))] || 0) >= minLan) &&
       (!chiCB || canhBao[gocCua(t)] || danhDau[gocCua(t)]) &&
       (!q || tenDoc(t.hs).toLowerCase().includes(q) || t.ten.toLowerCase().includes(q)));
   }
@@ -346,7 +420,7 @@
             (danhDau[goc] ? '<span class="the-nhan co">🚩 Đã đánh dấu</span>' : '');
           const tbs = (thietBiHS[goc] || []).map(x => `${esc(x.tb)} <span class="ma">#${esc(x.may.slice(0, 6))}</span>`).join('; ');
           return `<details class="hs"><summary><span class="ten-hs">${esc(tenDoc(h))}${nhan}</span>
-            <span class="phu">${gh.file} file</span><span class="phu">${coFile(gh.size)}</span><span class="phu">${ngayGio(gh.tg)}</span></summary>
+            <span class="phu">${soLanHS[khoaHS(goc)] || 1} lần · ${gh.file} file</span><span class="phu">${coFile(gh.size)}</span><span class="phu">${ngayGio(gh.tg)}</span></summary>
             <div class="tb-hs">Thiết bị: ${tbs || 'không rõ'}${cb ? ' · nộp chung với: ' + esc(cb.voi.join(', ')) : ''} ${nutCo(goc)}</div>
             <ul class="ds-tep">${fs.map(t => `<li><span class="tg">${ngayGio(t.tg)}</span><span class="tep">${esc(t.ten)}</span>
               <span class="co">${coFile(t.size)}</span><button type="button" class="nut-tai" data-path="${esc(t.path)}" data-ten="${esc(t.ten.split('/').pop())}">⬇ Tải</button></li>`).join('')}</ul></details>`;
@@ -375,16 +449,18 @@
   $('chonLop').onchange = () => { lopChon = $('chonLop').value; thongKe(); };
   $('tim').oninput = veDsHS;
   $('chiCanhBao').onchange = veDsHS;
+  $('soLanToiThieu').onchange = () => { luuNguong(); veDsHS(); };
+  $('nguongHS').onchange = $('nguongLan').onchange = () => { luuNguong(); thongKe(); };
   $('nutLamMoi').onclick = taiLai;
 
   // Xuất CSV (mở bằng Excel): mỗi dòng 1 file
   $('nutXuat').onclick = () => {
     const ds = locTep();
-    const dong = [['Thư mục', 'Lớp', 'Họ tên', 'Thời gian nộp', 'Tên file', 'Dung lượng (KB)', 'Thiết bị', 'Cảnh báo', 'Nộp chung thiết bị với', 'Đánh dấu', 'Đường dẫn']];
+    const dong = [['Thư mục', 'Lớp', 'Họ tên', 'Thời gian nộp', 'Tên file', 'Dung lượng (KB)', 'Số lần nộp của HS', 'Thiết bị', 'Cảnh báo', 'Nộp chung thiết bị với', 'Đánh dấu', 'Đường dẫn']];
     ds.sort((a, b) => a.lop.localeCompare(b.lop, 'vi', { numeric: true }) || a.hs.localeCompare(b.hs, 'vi'))
       .forEach(t => {
         const g = gocCua(t), cb = canhBao[g];
-        dong.push([$('chonThongKe').value, t.lop, tenDoc(t.hs), ngayGio(t.tg), t.ten, (t.size / 1024).toFixed(1),
+        dong.push([$('chonThongKe').value, t.lop, tenDoc(t.hs), ngayGio(t.tg), t.ten, (t.size / 1024).toFixed(1), soLanHS[khoaHS(g)] || 1,
           (thietBiHS[g] || []).map(x => `${x.tb} #${x.may.slice(0, 6)}`).join('; '),
           cb ? (cb.muc === 'chac' ? 'Cùng thiết bị' : 'Nghi cùng thiết bị') : '', cb ? cb.voi.join(', ') : '',
           danhDau[g] ? 'Có' : '', t.path]);

@@ -108,3 +108,12 @@ details.hs > summary .phu { margin: 0; white-space: nowrap; }
   .the-so { grid-template-columns: 1fr 1fr; }
   .nhom-tb td.an-dt { display: none; }
 }
+.loc .o-so { flex: 0 1 130px; }
+.hang-nguong { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 14px; margin: 4px 0 12px;
+  padding: 10px 12px; background: var(--nen); border-radius: 10px; }
+.hang-nguong select { padding: 6px 8px; margin: 0 4px; }
+.ket-noi { border-color: #f3d08a; }
+.ket-noi ol { padding-left: 20px; font-size: 15px; }
+.ket-noi ol li { margin-bottom: 6px; }
+.ket-noi .hang-nut { flex-wrap: wrap; }
+.ket-noi .hang-nut input { flex: 1 1 260px; }
