@@ -3,7 +3,7 @@
   const C = window.CONFIG || {};
   const $ = id => document.getElementById(id);
   const THU = new URLSearchParams(location.search).get('backend') === 'local';
-  // SHA-256 của "tên:mật khẩu" (admin:hoatuyet). Chỉ chặn ở giao diện — xem HUONG_DAN.md.
+  // SHA-256 của "tên:mật khẩu" giáo viên (chữ thường). Chỉ chặn ở giao diện — xem HUONG_DAN.md.
   const HASH_DN = '8dda21d17d697b2a000ce41d4635820d344c9669cdc0fc18f8e45c97a0d4507c';
   const KHOA_PHIEN = 'nopbai_gv';
 
@@ -15,6 +15,11 @@
   let ch = { thuMuc: MAC_DINH, moNop: true };
   let tep = [];          // file bài nộp của thư mục đang thống kê
   let lopChon = '';
+  let nhatKy = [];       // các lần nộp (từ commit): {dot, lop, hs, goc, may, vt, tb, n, size, t}
+  let danhDau = {};      // danh_dau.json: { "<thư mục>/<LỚP>/<Họ_Tên>": {t, lyDo} }
+  let canhBao = {};      // goc -> {muc:'chac'|'nghi', voi:[tên HS khác]} cho thư mục đang thống kê
+  let thietBiHS = {};    // goc -> [{tb, may}]
+  const FILE_DD = 'danh_dau.json';
 
   // ---------- Tiện ích ----------
   function coFile(n) {
@@ -77,9 +82,12 @@
   async function taiLai() {
     bao('baoTK', 'Đang tải dữ liệu từ kho…');
     try {
-      const [c, t] = await Promise.all([kho.layCauHinh(), kho.layCay()]);
+      const [c, t, nk, dd] = await Promise.all([kho.layCauHinh(), kho.layCay(),
+        kho.layNhatKy().catch(e => { console.warn(e); return []; }), kho.docJson(FILE_DD).catch(() => null)]);
       if (c && c.thuMuc) ch = Object.assign({ moNop: true }, c);
       cay = t.ds;
+      nhatKy = nk;
+      danhDau = dd || {};
       bao('baoTK', t.truncated ? 'Kho quá lớn, GitHub chỉ trả về một phần danh sách — nên tách kho theo năm học.' : '', t.truncated ? 'loi' : '');
       veDot();
       veChonThuMuc();
@@ -160,6 +168,7 @@
 
   // ---------- Thống kê ----------
   // Đường dẫn bài nộp: <thư mục>/<LỚP>/<Họ_Tên>/<yyyy-mm-dd_hh-mm-ss>_<file hoặc thư mục>/...
+  const gocCua = t => t.path.split('/').slice(0, 3).join('/');
   function phanTich(x) {
     const a = x.path.split('/');
     if (a.length < 4) return null;
@@ -177,9 +186,110 @@
     if (lopChon && !dsLop.includes(lopChon)) lopChon = '';
     $('chonLop').innerHTML = '<option value="">Tất cả các lớp</option>' + dsLop.map(l => `<option>${esc(l)}</option>`).join('');
     $('chonLop').value = lopChon;
+    phanTichThietBi(dot);
     veBangLop(dsLop);
     veDsHS();
   }
+
+  // ---------- Thiết bị nộp cho nhiều học sinh ----------
+  const khoaTen = x => x.lop + '|' + x.hs.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+  let nhomTB = [];
+  function phanTichThietBi(dot) {
+    const ds = nhatKy.filter(x => x.dot === dot && x.goc);
+    canhBao = {}; thietBiHS = {}; nhomTB = [];
+    ds.forEach(x => {
+      const a = thietBiHS[x.goc] = thietBiHS[x.goc] || [];
+      if (!a.some(y => y.may === x.may)) a.push({ tb: x.tb, may: x.may });
+    });
+    const gomTheo = truong => {
+      const m = {};
+      ds.forEach(x => { const k = x[truong]; if (k) (m[k] = m[k] || []).push(x); });
+      return m;
+    };
+    // HS khác nhau trong cùng nhóm thiết bị
+    const hsCua = lan => {
+      const m = {};
+      lan.forEach(x => {
+        const k = khoaTen(x);
+        const h = m[k] = m[k] || { hs: x.hs, lop: x.lop, goc: x.goc, gocs: new Set(), lan: 0, file: 0, dau: x.t, cuoi: x.t, may: new Set() };
+        const coDau = t => (t.match(/[^\x00-\x7f]/g) || []).length;
+        if (coDau(x.hs) > coDau(h.hs)) h.hs = x.hs;   // ưu tiên tên có dấu
+        h.lan++; h.file += x.n || 0; h.may.add(x.may); h.gocs.add(x.goc);
+        if (x.t < h.dau) h.dau = x.t; if (x.t > h.cuoi) h.cuoi = x.t;
+      });
+      return Object.values(m);
+    };
+    const theoMay = gomTheo('may');
+    Object.keys(theoMay).forEach(k => {
+      const hs = hsCua(theoMay[k]);
+      if (hs.length >= 2) nhomTB.push({ muc: 'chac', ma: k, tb: theoMay[k][0].tb, hs });
+    });
+    const theoVT = gomTheo('vt');
+    Object.keys(theoVT).forEach(k => {
+      const lan = theoVT[k];
+      if (new Set(lan.map(x => x.may)).size < 2) return;      // cùng 1 mã máy → đã xét ở trên
+      const hs = hsCua(lan);
+      if (hs.length < 2) return;
+      // bỏ qua nếu mọi HS đã nằm chung 1 nhóm "chắc chắn"
+      if (nhomTB.some(g => g.muc === 'chac' && hs.every(h => g.hs.some(y => khoaTen(y) === khoaTen(h))))) return;
+      nhomTB.push({ muc: 'nghi', ma: k, tb: lan[0].tb, hs });
+    });
+    nhomTB.sort((a, b) => (a.muc === b.muc ? b.hs.length - a.hs.length : a.muc === 'chac' ? -1 : 1));
+    nhomTB.forEach(g => g.hs.forEach(h => {
+      h.gocs = Array.from(h.gocs);
+      const voi = g.hs.filter(y => y !== h).map(y => `${y.hs} (${y.lop})`);
+      h.gocs.forEach(goc => {
+        const cu = canhBao[goc];
+        if (!cu) canhBao[goc] = { muc: g.muc, voi: voi.slice() };
+        else { if (g.muc === 'chac') cu.muc = 'chac'; voi.forEach(v => { if (!cu.voi.includes(v)) cu.voi.push(v); }); }
+      });
+    }));
+    veNhomTB();
+  }
+
+  const ngayGioISO = s => s ? ngayGio(new Date(s)) : '';
+  // gocs: 1 hoặc nhiều thư mục của cùng 1 học sinh (ví dụ gõ tên có dấu / không dấu)
+  function nutCo(gocs) {
+    gocs = [].concat(gocs);
+    const co = gocs.some(g => danhDau[g]);
+    return `<button type="button" class="nut-co${co ? ' dang' : ''}" data-co="${esc(gocs.join('\n'))}">${co ? '🚩 Đã đánh dấu' : '🏳 Đánh dấu'}</button>`;
+  }
+  function veNhomTB() {
+    $('soChung').textContent = nhomTB.filter(g => g.muc === 'chac').length;
+    if (!nhomTB.length) {
+      $('dsChung').innerHTML = `<div class="trong">${nhatKy.length ? 'Không có thiết bị nào nộp cho từ 2 học sinh trở lên trong thư mục này. 👍' : 'Chưa có dữ liệu thiết bị (chỉ có ở các lần nộp từ phiên bản này trở đi).'}</div>`;
+      return;
+    }
+    $('dsChung').innerHTML = nhomTB.map((g, i) => `<div class="nhom-tb ${g.muc}">
+      <div class="dau-nhom"><span class="the-nhan ${g.muc}">${g.muc === 'chac' ? 'Cùng thiết bị' : 'Nghi cùng thiết bị'}</span>
+        <span class="muc">${esc(g.tb || 'Không rõ thiết bị')}</span><span class="ma">#${esc(g.ma.slice(0, 6))}</span>
+        <span class="phu">${g.hs.length} học sinh</span>
+        <button type="button" class="nut-tai" data-nhom="${i}">🚩 Đánh dấu cả nhóm</button></div>
+      <table>${g.hs.map(h => `<tr><td><b>${esc(h.hs)}</b></td><td>${esc(h.lop)}</td><td>${h.lan} lần · ${h.file} file</td>
+        <td class="an-dt phu">${ngayGioISO(h.dau)}${h.cuoi !== h.dau ? ' → ' + ngayGioISO(h.cuoi) : ''}</td><td style="text-align:right">${nutCo(h.gocs)}</td></tr>`).join('')}</table>
+    </div>`).join('');
+  }
+
+  // Ghi đánh dấu: đọc bản mới nhất rồi sửa (tránh ghi đè khi 2 giáo viên cùng làm)
+  async function doiDanhDau(dsGoc, bat) {
+    try {
+      const moi = (await kho.docJson(FILE_DD)) || {};
+      dsGoc.forEach(goc => {
+        if (bat) moi[goc] = { t: new Date().toISOString(), lyDo: canhBao[goc] ? 'Nộp chung thiết bị với: ' + canhBao[goc].voi.join(', ') : 'Giáo viên đánh dấu' };
+        else delete moi[goc];
+      });
+      await kho.ghiJson(FILE_DD, moi, (bat ? 'Đánh dấu ' : 'Bỏ đánh dấu ') + dsGoc.join(', '));
+      danhDau = moi;
+      veNhomTB();
+      veDsHS();
+    } catch (e) { console.error(e); alert('Không lưu được đánh dấu: ' + dichLoi(e)); }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-co]');
+    if (b) { e.preventDefault(); b.disabled = true; const gs = b.dataset.co.split('\n'); doiDanhDau(gs, !gs.some(g => danhDau[g])); return; }
+    const n = e.target.closest('[data-nhom]');
+    if (n) { n.disabled = true; doiDanhDau(nhomTB[+n.dataset.nhom].hs.flatMap(h => h.gocs), true); }
+  });
 
   function gom(ds) {
     const hs = new Set(ds.map(t => t.lop + '/' + t.hs));
@@ -205,7 +315,9 @@
 
   function locTep() {
     const q = $('tim').value.trim().toLowerCase();
+    const chiCB = $('chiCanhBao').checked;
     return tep.filter(t => (!lopChon || t.lop === lopChon) &&
+      (!chiCB || canhBao[gocCua(t)] || danhDau[gocCua(t)]) &&
       (!q || tenDoc(t.hs).toLowerCase().includes(q) || t.ten.toLowerCase().includes(q)));
   }
 
@@ -229,8 +341,13 @@
         tenHS.map(h => {
           const fs = hsMap[h].sort((a, b) => (b.tg || 0) - (a.tg || 0));
           const gh = gom(fs);
-          return `<details class="hs"><summary><span class="ten-hs">${esc(tenDoc(h))}</span>
+          const goc = gocCua(fs[0]), cb = canhBao[goc];
+          const nhan = (cb ? `<span class="the-nhan ${cb.muc}" title="Nộp chung thiết bị với: ${esc(cb.voi.join(', '))}">⚠ ${cb.muc === 'chac' ? 'Chung thiết bị' : 'Nghi chung TB'}</span>` : '') +
+            (danhDau[goc] ? '<span class="the-nhan co">🚩 Đã đánh dấu</span>' : '');
+          const tbs = (thietBiHS[goc] || []).map(x => `${esc(x.tb)} <span class="ma">#${esc(x.may.slice(0, 6))}</span>`).join('; ');
+          return `<details class="hs"><summary><span class="ten-hs">${esc(tenDoc(h))}${nhan}</span>
             <span class="phu">${gh.file} file</span><span class="phu">${coFile(gh.size)}</span><span class="phu">${ngayGio(gh.tg)}</span></summary>
+            <div class="tb-hs">Thiết bị: ${tbs || 'không rõ'}${cb ? ' · nộp chung với: ' + esc(cb.voi.join(', ')) : ''} ${nutCo(goc)}</div>
             <ul class="ds-tep">${fs.map(t => `<li><span class="tg">${ngayGio(t.tg)}</span><span class="tep">${esc(t.ten)}</span>
               <span class="co">${coFile(t.size)}</span><button type="button" class="nut-tai" data-path="${esc(t.path)}" data-ten="${esc(t.ten.split('/').pop())}">⬇ Tải</button></li>`).join('')}</ul></details>`;
         }).join('') + '</div>';
@@ -257,14 +374,21 @@
   $('chonThongKe').onchange = () => { lopChon = ''; thongKe(); };
   $('chonLop').onchange = () => { lopChon = $('chonLop').value; thongKe(); };
   $('tim').oninput = veDsHS;
+  $('chiCanhBao').onchange = veDsHS;
   $('nutLamMoi').onclick = taiLai;
 
   // Xuất CSV (mở bằng Excel): mỗi dòng 1 file
   $('nutXuat').onclick = () => {
     const ds = locTep();
-    const dong = [['Thư mục', 'Lớp', 'Họ tên', 'Thời gian nộp', 'Tên file', 'Dung lượng (KB)', 'Đường dẫn']];
+    const dong = [['Thư mục', 'Lớp', 'Họ tên', 'Thời gian nộp', 'Tên file', 'Dung lượng (KB)', 'Thiết bị', 'Cảnh báo', 'Nộp chung thiết bị với', 'Đánh dấu', 'Đường dẫn']];
     ds.sort((a, b) => a.lop.localeCompare(b.lop, 'vi', { numeric: true }) || a.hs.localeCompare(b.hs, 'vi'))
-      .forEach(t => dong.push([$('chonThongKe').value, t.lop, tenDoc(t.hs), ngayGio(t.tg), t.ten, (t.size / 1024).toFixed(1), t.path]));
+      .forEach(t => {
+        const g = gocCua(t), cb = canhBao[g];
+        dong.push([$('chonThongKe').value, t.lop, tenDoc(t.hs), ngayGio(t.tg), t.ten, (t.size / 1024).toFixed(1),
+          (thietBiHS[g] || []).map(x => `${x.tb} #${x.may.slice(0, 6)}`).join('; '),
+          cb ? (cb.muc === 'chac' ? 'Cùng thiết bị' : 'Nghi cùng thiết bị') : '', cb ? cb.voi.join(', ') : '',
+          danhDau[g] ? 'Có' : '', t.path]);
+      });
     const csv = '﻿' + dong.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

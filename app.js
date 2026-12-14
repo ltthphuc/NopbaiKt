@@ -84,6 +84,55 @@
     $('baoCauHinh').hidden = false;
   }
 
+  // ---------- Nhận diện thiết bị (để giáo viên thấy 1 máy nộp cho nhiều học sinh) ----------
+  // may = mã ngẫu nhiên lưu trong trình duyệt (localStorage + cookie, chỉ mất khi xóa dữ liệu duyệt web)
+  // vt  = "vân tay" từ cấu hình máy (màn hình, hệ điều hành, múi giờ…) — vẫn khớp khi dùng ẩn danh / xóa dữ liệu,
+  //       nhưng các máy giống hệt nhau trong phòng máy có thể trùng vân tay.
+  function layMaMay() {
+    const doc = () => { try { return localStorage.getItem('nopbai_may'); } catch (e) { return null; } };
+    const ck = (document.cookie.match(/(?:^|;\s*)nopbai_may=([\w-]+)/) || [])[1];
+    let id = doc() || ck;
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 16);
+    }
+    try { localStorage.setItem('nopbai_may', id); } catch (e) { /* bỏ qua */ }
+    document.cookie = `nopbai_may=${id}; max-age=${3600 * 24 * 400}; path=/; SameSite=Lax`;
+    return id;
+  }
+  function loaiThietBi() {
+    const ua = navigator.userAgent;
+    const dt = /iPhone/.test(ua) ? 'iPhone'
+      : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad'
+      : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Điện thoại Android' : 'Máy tính bảng Android')
+      : /Windows/.test(ua) ? 'Máy tính Windows' : /Macintosh/.test(ua) ? 'Máy Mac'
+      : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Máy Linux' : 'Thiết bị khác';
+    const tdu = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /CocCoc|coc_coc/i.test(ua) ? 'Cốc Cốc'
+      : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Zalo/i.test(ua) ? 'Zalo' : /FBAN|FBAV/.test(ua) ? 'Facebook'
+      : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Trình duyệt khác';
+    const m = ua.match(/Android [\d.]+; ([^;)]+)\)/) || [];
+    const model = m[1] && !/^K$/.test(m[1].trim()) ? ' ' + m[1].trim() : '';
+    return `${dt}${model} · ${tdu}`;
+  }
+  async function vanTay() {
+    let canvas = '';
+    try {
+      const c = document.createElement('canvas'); c.width = 220; c.height = 30;
+      const g = c.getContext('2d');
+      g.textBaseline = 'top'; g.font = '16px Arial'; g.fillStyle = '#f60'; g.fillRect(0, 0, 100, 20);
+      g.fillStyle = '#069'; g.fillText('Nộp bài ✓ 9A1 €', 2, 4);
+      canvas = c.toDataURL();
+    } catch (e) { /* bỏ qua */ }
+    const s = [navigator.userAgent, navigator.language, (navigator.languages || []).join(','), screen.width + 'x' + screen.height,
+      screen.colorDepth, window.devicePixelRatio, Intl.DateTimeFormat().resolvedOptions().timeZone,
+      navigator.hardwareConcurrency, navigator.deviceMemory, navigator.maxTouchPoints, navigator.platform, canvas].join('|');
+    try {
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+      return Array.from(new Uint8Array(b)).slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return ''; }
+  }
+  const thietBi = { may: layMaMay(), vt: '', tb: loaiThietBi() };
+  vanTay().then(v => { thietBi.vt = v; });
+
   // Nhớ tên + lớp trên máy
   try {
     const n = JSON.parse(localStorage.getItem('nopbai_nguoi') || '{}');
@@ -254,7 +303,12 @@
       daDung.add(p.toLowerCase());
       return { file: x.file, rel: x.rel, id: x.id, path: `${goc}/${p}` };
     });
-    const message = `Nộp bài: ${hoTen} - ${lop} (${gui.length} file)\n\n` + gui.map(g => '- ' + g.rel).join('\n');
+    if (!thietBi.vt) thietBi.vt = await vanTay();
+    // Dòng NOPBAI {...} cuối thông điệp commit: trang giáo viên đọc để thống kê thiết bị nộp bài
+    const nhatKy = { v: 1, dot, lop, hs: hoTen, goc, n: gui.length,
+      size: gui.reduce((s, g) => s + g.file.size, 0), may: thietBi.may, vt: thietBi.vt, tb: thietBi.tb };
+    const message = `Nộp bài: ${hoTen} - ${lop} (${gui.length} file)\n\n` + gui.map(g => '- ' + g.rel).join('\n') +
+      '\n\nNOPBAI ' + JSON.stringify(nhatKy);
 
     dangNop = true;
     veDs();

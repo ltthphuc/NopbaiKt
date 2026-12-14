@@ -19,7 +19,8 @@ input[type=password]:focus { outline: 2px solid var(--chinh); outline-offset: 1p
 .nhan.khoa { background: var(--loi-nhat); color: var(--loi); }
 .hien-tai .nut { margin-left: auto; }
 
-.hai-cot { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.hai-cot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.hang-nut .nut { white-space: nowrap; flex: none; }
 .khoi { border: 1px solid var(--vien); border-radius: 10px; padding: 14px; }
 .khoi .phu { margin: 0 0 10px; }
 .hang-nut { display: flex; gap: 8px; }
@@ -80,4 +81,30 @@ details.hs > summary .phu { margin: 0; white-space: nowrap; }
   .dau .nut-nho { flex: none; }
   /* trang giáo viên không có nút Nộp cố định */
   .khung.rong { padding-bottom: 30px; }
+}
+
+/* ===== Thiết bị nộp chung + đánh dấu ===== */
+.the-so { grid-template-columns: repeat(4, 1fr); }
+.canh-bao-so span { color: #b45309; }
+.o-tick { display: flex; align-items: center; gap: 6px; font-size: 14px; padding-bottom: 10px; cursor: pointer; }
+.nhom-tb { border: 1px solid #f3d08a; background: #fffaf0; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+.nhom-tb.nghi { border-color: var(--vien); background: #fafbfd; }
+.nhom-tb .dau-nhom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 6px; }
+.nhom-tb .muc { font-weight: 700; }
+.nhom-tb .ma { font-family: Consolas, monospace; font-size: 12px; color: var(--phu); }
+.nhom-tb .dau-nhom .nut-tai { margin-left: auto; }
+.nhom-tb table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nhom-tb td { padding: 5px 6px; border-top: 1px dashed #ead9b3; }
+.the-nhan { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+.the-nhan.chac { background: #fde8c8; color: #9a4b00; }
+.the-nhan.nghi { background: #eceff4; color: #4b5563; }
+.the-nhan.co { background: var(--loi-nhat); color: var(--loi); }
+.nut-co { border: 1px solid var(--vien); background: #fff; border-radius: 8px; padding: 3px 9px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+.nut-co.dang { background: var(--loi-nhat); border-color: #f4c7c1; color: var(--loi); font-weight: 600; }
+.ten-hs .the-nhan { margin-left: 6px; }
+.tb-hs { padding: 6px 14px 0; font-size: 13px; color: var(--phu); }
+.tb-hs .nut-co { margin-left: 8px; }
+@media (max-width: 700px) {
+  .the-so { grid-template-columns: 1fr 1fr; }
+  .nhom-tb td.an-dt { display: none; }
 }

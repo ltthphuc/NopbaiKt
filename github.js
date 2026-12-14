@@ -141,9 +141,10 @@
     return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
   }
   // Cấu hình chung trong kho lưu bài (thư mục đợt nộp hiện tại…); không có thì null
-  async function layCauHinh(cfg) {
+  async function layCauHinh(cfg) { return docJson(cfg, FILE_CH); }
+  async function docJson(cfg, path) {
     try {
-      const d = await goiBen(cfg, 'GET', `/repos/${cfg.owner}/${cfg.repo}/contents/${FILE_CH}?ref=${encodeURIComponent(cfg.branch)}&t=${Date.now()}`);
+      const d = await goiBen(cfg, 'GET', `/repos/${cfg.owner}/${cfg.repo}/contents/${enc(path)}?ref=${encodeURIComponent(cfg.branch)}&t=${Date.now()}`);
       return JSON.parse(b64Utf8(d.content));
     } catch (e) {
       if (e.status === 404) return null;
@@ -156,6 +157,25 @@
     if (taoThuMuc) tree.push({ path: taoThuMuc + '/README.md', mode: '100644', type: 'blob',
       content: `# ${taoThuMuc}\n\nThư mục nộp bài, tạo lúc ${new Date().toLocaleString('vi-VN')}.\n` });
     return ghiCommit(cfg, tree, message || 'Cập nhật cấu hình nộp bài');
+  }
+  // Ghi 1 file JSON (ví dụ danh_dau.json)
+  function ghiJson(cfg, path, obj, message) {
+    return ghiCommit(cfg, [{ path, mode: '100644', type: 'blob', content: JSON.stringify(obj, null, 2) + '\n' }], message);
+  }
+  // Nhật ký nộp bài: đọc dòng "NOPBAI {...}" trong thông điệp các commit (100 commit / 1 lần gọi)
+  function docDongNhatKy(msg, ngay, sha) {
+    const m = (msg || '').match(/^NOPBAI (\{.*\})\s*$/m);
+    if (!m) return null;
+    try { return Object.assign(JSON.parse(m[1]), { t: ngay, sha }); } catch (e) { return null; }
+  }
+  async function layNhatKy(cfg) {
+    const ds = [];
+    for (let trang = 1; trang <= 50; trang++) {
+      const d = await goiBen(cfg, 'GET', `/repos/${cfg.owner}/${cfg.repo}/commits?sha=${encodeURIComponent(cfg.branch)}&per_page=100&page=${trang}`);
+      d.forEach(c => { const x = docDongNhatKy(c.commit.message, c.commit.author && c.commit.author.date, c.sha); if (x) ds.push(x); });
+      if (d.length < 100) break;
+    }
+    return ds;
   }
   // Toàn bộ cây file của kho: [{path, size}]
   async function layCay(cfg) {
@@ -187,6 +207,7 @@
     window.__nopThu = (window.__nopThu || []).concat([{ message, paths: ds.map(d => d.path) }]);
     const k = khoThu();
     ds.forEach(d => { k.files[d.path] = d.file.size; });
+    (k.commits = k.commits || []).unshift({ message, t: new Date().toISOString(), sha: 'thu' + Date.now() });
     luuKhoThu(k);
     return 'thu' + Date.now().toString(16);
   }
@@ -199,6 +220,9 @@
     if (!thu) return {
       nop: (ds, m, ev) => nop(cfg, ds, m, ev),
       layCauHinh: () => layCauHinh(cfg),
+      docJson: p => docJson(cfg, p),
+      ghiJson: (p, o, m) => ghiJson(cfg, p, o, m),
+      layNhatKy: () => layNhatKy(cfg),
       datCauHinh: (ch, tao, m) => datCauHinh(cfg, ch, tao, m),
       layCay: () => layCay(cfg),
       taiFile: p => taiFile(cfg, p)
@@ -206,6 +230,9 @@
     return {
       nop: (ds, m, ev) => nopThu(cfg, ds, m, ev),
       layCauHinh: async () => { await ngu(150); return khoThu().ch; },
+      docJson: async p => { await ngu(100); return (khoThu().json || {})[p] || null; },
+      ghiJson: async (p, o) => { await ngu(200); const k = khoThu(); (k.json = k.json || {})[p] = o; luuKhoThu(k); },
+      layNhatKy: async () => { await ngu(150); return (khoThu().commits || []).map(c => docDongNhatKy(c.message, c.t, c.sha)).filter(Boolean); },
       datCauHinh: async (ch, tao) => { await ngu(300); const k = khoThu(); k.ch = ch; if (tao) k.files[tao + '/README.md'] = 60; luuKhoThu(k); },
       layCay: async () => {
         await ngu(200);

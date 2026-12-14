@@ -70,6 +70,7 @@
         <label class="o">Thống kê thư mục <select id="chonThongKe"></select></label>
         <label class="o">Lớp <select id="chonLop"></select></label>
         <label class="o o-tim">Tìm tên học sinh / tên file <input id="tim" type="text" placeholder="Gõ để lọc…"></label>
+        <label class="o-tick"><input type="checkbox" id="chiCanhBao"> Chỉ HS bị cảnh báo / đánh dấu</label>
         <div class="loc-nut">
           <button type="button" id="nutLamMoi" class="nut nut-phu">↻ Làm mới</button>
           <button type="button" id="nutXuat" class="nut nut-phu">⬇ Xuất Excel</button>
@@ -81,7 +82,14 @@
         <div><span id="soHS">0</span><small>học sinh đã nộp</small></div>
         <div><span id="soFile">0</span><small>file</small></div>
         <div><span id="soDL">0 B</span><small>tổng dung lượng</small></div>
+        <div class="canh-bao-so"><span id="soChung">0</span><small>thiết bị nộp cho ≥ 2 học sinh</small></div>
       </div>
+
+      <h3>🔎 Thiết bị nộp bài cho nhiều học sinh</h3>
+      <p class="phu">Mỗi lần nộp ghi kèm mã của trình duyệt trên máy tính / điện thoại.
+        <b>Cùng thiết bị</b> = cùng mã đó (chắc chắn). <b>Nghi cùng thiết bị</b> = mã khác nhưng cấu hình máy giống hệt
+        (có thể do dùng tab ẩn danh / xóa dữ liệu; các máy giống nhau trong phòng máy cũng có thể trùng — cần xem lại).</p>
+      <div id="dsChung"></div>
 
       <h3>Theo lớp</h3>
       <div class="cuon">
