@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Trang giáo viên – Nộp bài</title>
-<link rel="stylesheet" href="style.css?v=20261215a">
-<link rel="stylesheet" href="giao_vien.css?v=20261215a">
+<link rel="stylesheet" href="style.css?v=20261215b">
+<link rel="stylesheet" href="giao_vien.css?v=20261215b">
 </head>
 <body>
 <main class="khung rong">
@@ -84,6 +84,17 @@
       <div id="baoDot" class="trang-thai" hidden></div>
     </section>
 
+    <section class="the">
+      <h2>🏫 Danh sách lớp</h2>
+      <p class="phu">Học sinh chọn lớp trong danh sách này khi nộp bài. Bấm <b>×</b> để bỏ một lớp (bài đã nộp của lớp đó vẫn giữ nguyên).</p>
+      <div id="dsLopGV" class="ds-lop"></div>
+      <div class="hang-nut them-lop">
+        <input id="lopMoi" type="text" placeholder="Ví dụ: 8A1  hoặc  8A1, 8A2  hoặc  8A1-8A9" maxlength="200">
+        <button type="button" id="nutThemLop" class="nut nut-chinh">➕ Thêm lớp</button>
+      </div>
+      <div id="baoLop" class="trang-thai" hidden></div>
+    </section>
+
     <!-- ===== Thống kê ===== -->
     <section class="the">
       <h2>📊 Thống kê bài nộp</h2>
@@ -149,9 +160,9 @@
   </div>
 </main>
 
-<script src="config.js?v=20261215a"></script>
-<script src="zip.js?v=20261215a"></script>
-<script src="github.js?v=20261215a"></script>
-<script src="giao_vien.js?v=20261215a"></script>
+<script src="config.js?v=20261215b"></script>
+<script src="zip.js?v=20261215b"></script>
+<script src="github.js?v=20261215b"></script>
+<script src="giao_vien.js?v=20261215b"></script>
 </body>
 </html>

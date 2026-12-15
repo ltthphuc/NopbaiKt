@@ -125,3 +125,11 @@ details.hs > summary .phu { margin: 0; white-space: nowrap; }
 .dong-tai select { flex: 1; min-width: 0; }
 .lop-nhom > h4 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lop-nhom > h4 .nut-tai { font-weight: 400; }
+
+/* ===== Danh sách lớp ===== */
+.ds-lop { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.chip-lop { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--vien); border-radius: 999px; background: #f4f7fc; font-weight: 600; }
+.chip-lop small { font-weight: 400; color: #6b7686; font-size: 12px; }
+.chip-lop button { border: 0; background: transparent; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 16px; line-height: 1; color: #8a94a3; }
+.chip-lop button:hover { background: #fde2e2; color: #c0392b; }
+.them-lop input { flex: 1; min-width: 0; }

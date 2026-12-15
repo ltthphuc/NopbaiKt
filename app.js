@@ -52,7 +52,16 @@
   document.title = C.tieuDe || document.title;
   $('tieuDe').textContent = C.tieuDe || 'Nộp bài trực tuyến';
   $('truong').textContent = C.truong || '';
-  (C.dsLop || []).forEach(l => { const o = document.createElement('option'); o.value = o.textContent = l; $('lop').appendChild(o); });
+  let dsLop = (C.dsLop || []).slice();
+  // Danh sách lớp: mặc định từ config.js, giáo viên sửa được (cau_hinh.json → dsLop)
+  function veLop(ds) {
+    const chon = $('lop').value || (() => { try { return JSON.parse(localStorage.getItem('nopbai_nguoi') || '{}').lop; } catch (e) { return ''; } })();
+    dsLop = ds.slice();
+    $('lop').querySelectorAll('option:not([value=""])').forEach(o => o.remove());
+    dsLop.forEach(l => { const o = document.createElement('option'); o.value = o.textContent = l; $('lop').appendChild(o); });
+    $('lop').value = chon && dsLop.includes(chon) ? chon : '';
+  }
+  veLop(dsLop);
   let ghiChu = `Chọn được nhiều file một lúc, chọn thêm nhiều lần. Mỗi file tối đa ${C.toiDaMB || 100} MB.`;
   if (DUOI.length) {
     ghiChu += ' Loại file: ' + DUOI.join(', ');
@@ -75,6 +84,7 @@
   async function docDot() {
     const ch = await kho.layCauHinh();
     if (ch && ch.thuMuc) dot = ch.thuMuc;
+    if (ch && Array.isArray(ch.dsLop) && ch.dsLop.length && ch.dsLop.join('|') !== dsLop.join('|')) veLop(ch.dsLop);
     moNop = !(ch && ch.moNop === false);
     veDot();
   }
@@ -137,7 +147,7 @@
   try {
     const n = JSON.parse(localStorage.getItem('nopbai_nguoi') || '{}');
     if (n.hoTen) $('hoTen').value = n.hoTen;
-    if (n.lop && (C.dsLop || []).includes(n.lop)) $('lop').value = n.lop;
+    if (n.lop && dsLop.includes(n.lop)) $('lop').value = n.lop;
   } catch (e) { /* bỏ qua */ }
 
   // ---------- Chọn file ----------

@@ -156,6 +156,7 @@
       bao('baoTK', t.truncated ? 'Kho quá lớn, GitHub chỉ trả về một phần danh sách — nên tách kho theo năm học.' : '', t.truncated ? 'loi' : '');
       veDot();
       veChonThuMuc();
+      veDsLop();
       thongKe();
     } catch (e) {
       console.error(e);
@@ -194,6 +195,8 @@
   // ---------- Thư mục lưu bài ----------
   async function datDot(moi, tao, thongBao) {
     const btns = ['nutTao', 'nutDatNoiLuu', 'nutKhoa'].map($);
+    // đọc lại cấu hình mới nhất để không ghi đè danh sách lớp do máy khác vừa sửa
+    try { const moiNhat = await kho.layCauHinh(); if (moiNhat && moiNhat.thuMuc) ch = Object.assign({ moNop: true }, moiNhat); } catch (e) { /* dùng bản đang có */ }
     btns.forEach(b => b.disabled = true);
     bao('baoDot', 'Đang lưu…');
     try {
@@ -232,6 +235,57 @@
     datDot({ moNop: mo }, null, mo ? '✔ Đã mở lại, học sinh nộp bài được.' : '✔ Đã khóa: học sinh không nộp được nữa cho tới khi mở lại.');
   };
 
+  // ---------- Danh sách lớp (lưu trong cau_hinh.json → dsLop) ----------
+  const dsLopHT = () => (Array.isArray(ch.dsLop) && ch.dsLop.length ? ch.dsLop : (C.dsLop || [])).slice();
+  const xepLop = ds => ds.sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+  const tenLop = s => s.normalize('NFC').trim().replace(/\s+/g, '').replace(/[^\p{L}\p{N}._-]+/gu, '').toUpperCase().slice(0, 20);
+  // "8A1, 8A2 8A3" hoặc dải "8A1-8A9" → danh sách tên lớp
+  function tachLop(chu) {
+    const ra = [];
+    chu.replace(/\s*[-–]\s*/g, '-').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean).forEach(x => {
+      const m = x.match(/^(.*?)(\d+)\s*-\s*(?:\1)?(\d+)$/i);
+      if (m && +m[3] >= +m[2] && +m[3] - +m[2] < 50) { for (let i = +m[2]; i <= +m[3]; i++) ra.push(tenLop(m[1] + i)); }
+      else ra.push(tenLop(x));
+    });
+    return ra.filter(Boolean);
+  }
+  function veDsLop() {
+    const dem = {};
+    cay.forEach(x => { const a = x.path.split('/'); if (x.loai === 'file' && a.length >= 4) dem[a[1]] = (dem[a[1]] || 0) + 1; });
+    $('dsLopGV').innerHTML = dsLopHT().map(l => `<span class="chip-lop">${esc(l)}${dem[l] ? `<small>${dem[l]} file</small>` : ''}<button type="button" data-xoalop="${esc(l)}" title="Bỏ lớp ${esc(l)}">×</button></span>`).join('') ||
+      '<span class="phu">Chưa có lớp nào.</span>';
+  }
+  async function luuDsLop(ds, thongBao) {
+    $('nutThemLop').disabled = true;
+    bao('baoLop', 'Đang lưu…');
+    try {
+      const c = Object.assign({}, ch, { dsLop: xepLop(ds), capNhat: new Date().toISOString() });
+      await kho.datCauHinh(c, null, 'Cập nhật danh sách lớp: ' + c.dsLop.join(', '));
+      ch = c;
+      veDsLop();
+      thongKe();
+      bao('baoLop', thongBao, 'ok');
+    } catch (e) { console.error(e); bao('baoLop', 'Không lưu được: ' + dichLoi(e), 'loi'); }
+    finally { $('nutThemLop').disabled = false; }
+  }
+  $('nutThemLop').onclick = () => {
+    const moi = tachLop($('lopMoi').value);
+    if (!moi.length) { bao('baoLop', 'Hãy gõ tên lớp, ví dụ 8A1 (nhiều lớp cách nhau bằng dấu phẩy, hoặc 8A1-8A9).', 'loi'); $('lopMoi').focus(); return; }
+    const cu = dsLopHT(), coRoi = moi.filter(l => cu.includes(l)), them = Array.from(new Set(moi.filter(l => !cu.includes(l))));
+    if (!them.length) { bao('baoLop', `Lớp ${coRoi.join(', ')} đã có trong danh sách.`, 'loi'); return; }
+    $('lopMoi').value = '';
+    luuDsLop(cu.concat(them), `✔ Đã thêm lớp ${them.join(', ')}.` + (coRoi.length ? ` (${coRoi.join(', ')} đã có sẵn)` : '') + ' Học sinh tải lại trang là thấy.');
+  };
+  $('lopMoi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('nutThemLop').click(); } });
+  $('dsLopGV').addEventListener('click', e => {
+    const b = e.target.closest('[data-xoalop]');
+    if (!b) return;
+    const l = b.dataset.xoalop, cu = dsLopHT();
+    if (cu.length <= 1) { bao('baoLop', 'Phải còn ít nhất 1 lớp.', 'loi'); return; }
+    if (!confirm(`Bỏ lớp ${l} khỏi danh sách chọn của học sinh?\n(Bài đã nộp của lớp ${l} vẫn giữ nguyên, vẫn thống kê được.)`)) return;
+    luuDsLop(cu.filter(x => x !== l), `✔ Đã bỏ lớp ${l} khỏi danh sách.`);
+  });
+
   // ---------- Thống kê ----------
   // Đường dẫn bài nộp: <thư mục>/<LỚP>/<Họ_Tên>/<yyyy-mm-dd_hh-mm-ss>_<file hoặc thư mục>/...
   const gocCua = t => t.path.split('/').slice(0, 3).join('/');
@@ -249,7 +303,7 @@
   function thongKe() {
     const dot = $('chonThongKe').value || ch.thuMuc;
     tep = cay.filter(x => x.loai === 'file' && x.path.startsWith(dot + '/')).map(phanTich).filter(Boolean);
-    const dsLop = Array.from(new Set([...(C.dsLop || []), ...tep.map(t => t.lop)]))
+    const dsLop = Array.from(new Set([...dsLopHT(), ...tep.map(t => t.lop)]))
       .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
     if (lopChon && !dsLop.includes(lopChon)) lopChon = '';
     $('chonLop').innerHTML = '<option value="">Tất cả các lớp</option>' + dsLop.map(l => `<option>${esc(l)}</option>`).join('');
