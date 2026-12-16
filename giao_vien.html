@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Trang giáo viên – Nộp bài</title>
-<link rel="stylesheet" href="style.css?v=20261216a">
-<link rel="stylesheet" href="giao_vien.css?v=20261216a">
+<link rel="stylesheet" href="style.css?v=20261216b">
+<link rel="stylesheet" href="giao_vien.css?v=20261216b">
 </head>
 <body>
 <main class="khung rong">
@@ -156,6 +156,11 @@
             <button type="button" id="nutVeLop" class="nut nut-phu nut-nho">← Tất cả các lớp</button>
             <h3 id="tieuDeDs">Danh sách học sinh đã nộp</h3>
           </div>
+          <div class="hang-xem">
+            <label class="o-tick"><input type="checkbox" id="batXemTruoc" checked> 🖼 Hiện ảnh xem trước (ảnh, trang đầu PDF) khi bấm vào tên học sinh</label>
+            <button type="button" id="moHetHS" class="nut nut-phu nut-nho">▾ Mở tất cả học sinh</button>
+          </div>
+          <p class="phu nho">Bấm vào ảnh thu nhỏ hoặc tên file để <b>phóng to</b> (nút + / −, Ctrl + lăn chuột, bấm đúp vào ảnh).</p>
           <div id="dsHS"></div>
         </div>
       </div>
@@ -180,9 +185,10 @@
   </div>
 </main>
 
-<script src="config.js?v=20261216a"></script>
-<script src="zip.js?v=20261216a"></script>
-<script src="github.js?v=20261216a"></script>
-<script src="giao_vien.js?v=20261216a"></script>
+<script src="config.js?v=20261216b"></script>
+<script src="zip.js?v=20261216b"></script>
+<script src="github.js?v=20261216b"></script>
+<script src="xem_truoc.js?v=20261216b"></script>
+<script src="giao_vien.js?v=20261216b"></script>
 </body>
 </html>

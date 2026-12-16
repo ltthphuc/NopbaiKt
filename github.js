@@ -207,6 +207,12 @@
     window.__nopThu = (window.__nopThu || []).concat([{ message, paths: ds.map(d => d.path) }]);
     const k = khoThu();
     ds.forEach(d => { k.files[d.path] = d.file.size; });
+    // giữ nội dung file nhỏ (≤ 1 MB) để trang giáo viên xem trước được trong chế độ thử
+    try {
+      const nd = JSON.parse(localStorage.getItem('nopbai_khothu_nd') || '{}');
+      for (const d of ds) if (d.file.size <= 1024 * 1024) nd[d.path] = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(d.file); });
+      localStorage.setItem('nopbai_khothu_nd', JSON.stringify(nd));
+    } catch (e) { console.warn('[THỬ] không giữ được nội dung file', e); }
     (k.commits = k.commits || []).unshift({ message, t: new Date().toISOString(), sha: 'thu' + Date.now() });
     luuKhoThu(k);
     return 'thu' + Date.now().toString(16);
@@ -244,7 +250,11 @@
         dirs.forEach(d => ds.push({ path: d, size: 0, loai: 'thu_muc' }));
         return { truncated: false, ds };
       },
-      taiFile: async p => new Blob(['(chế độ thử) ' + p], { type: 'text/plain' })
+      taiFile: async p => {
+        await ngu(150);
+        const u = (JSON.parse(localStorage.getItem('nopbai_khothu_nd') || '{}'))[p];
+        return u ? (await fetch(u)).blob() : new Blob(['(chế độ thử) ' + p], { type: 'text/plain' });
+      }
     };
   }
 

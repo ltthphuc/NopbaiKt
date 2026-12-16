@@ -494,11 +494,89 @@
             <span class="phu">${soLanHS[khoaHS(goc)] || 1} lần · ${gh.file} file</span><span class="phu">${coFile(gh.size)}</span><span class="phu">${ngayGio(gh.tg)}</span></summary>
             <div class="tb-hs">Thiết bị: ${tbs || 'không rõ'}${cb ? ' · nộp chung với: ' + esc(cb.voi.join(', ')) : ''} ${nutCo(goc)}
               <button type="button" class="nut-co" data-taihs="${esc(goc)}">📦 Tải bài học sinh này</button></div>
-            <ul class="ds-tep">${fs.map(t => `<li><span class="tg">${ngayGio(t.tg)}</span><span class="tep">${esc(t.ten)}</span>
+            <ul class="ds-tep">${fs.map(t => `<li>${oThuNho(t)}<span class="tg">${ngayGio(t.tg)}</span><span class="tep${XT.loai(t.ten) ? ' xem-duoc" data-xem="' + esc(t.path) : ''}">${esc(t.ten)}</span>
               <span class="co">${coFile(t.size)}</span><button type="button" class="nut-tai" data-path="${esc(t.path)}" data-ten="${esc(t.ten.split('/').pop())}">⬇ Tải</button></li>`).join('')}</ul></details>`;
         }).join('') + '</div>';
     }).join('');
   }
+
+  // ---------- Xem trước bài nộp (ảnh / trang đầu PDF) khi mở tên học sinh ----------
+  const XT = window.XemTruoc;
+  const TU_DONG_MB = 25;                       // file lớn hơn: chỉ tải khi bấm
+  const thuNhoDaCo = new Map();                // path → {thumb, soTrang} | {loi}
+  const blobDaTai = new Map();                 // path → Promise<Blob> (giữ ~40 file gần nhất)
+  let batXemTruoc = localStorage.getItem('nopbai_xemtruoc') !== '0';
+  function layBlob(path) {
+    if (!blobDaTai.has(path)) {
+      const p = kho.taiFile(path);
+      p.catch(() => blobDaTai.delete(path));
+      blobDaTai.set(path, p);
+      if (blobDaTai.size > 40) blobDaTai.delete(blobDaTai.keys().next().value);
+    }
+    return blobDaTai.get(path);
+  }
+  function oThuNho(t) {
+    const k = XT.loai(t.ten);
+    if (!k) return `<span class="o-thu khong">${k === '' ? '📎' : ''}</span>`;
+    const c = thuNhoDaCo.get(t.path);
+    const ben = c && c.thumb ? `<img src="${c.thumb}" alt="">${c.soTrang ? `<small>${c.soTrang} tr</small>` : ''}` :
+      c && c.loi ? (k === 'pdf' ? '📄' : '🖼️') : (k === 'pdf' ? '📄' : '🖼️');
+    return `<button type="button" class="o-thu" data-xem="${esc(t.path)}" title="Bấm để phóng to">${ben}</button>`;
+  }
+  function capNhatO(path) {
+    const c = thuNhoDaCo.get(path);
+    $('dsHS').querySelectorAll(`.o-thu[data-xem="${CSS.escape(path)}"]`).forEach(o => {
+      o.classList.remove('dang-tai');
+      if (c && c.thumb) o.innerHTML = `<img src="${c.thumb}" alt="">${c.soTrang ? `<small>${c.soTrang} tr</small>` : ''}`;
+    });
+  }
+  // Hàng đợi tạo ảnh thu nhỏ: 2 file một lúc
+  const hangThu = [];
+  let dangChay = 0;
+  function xepThuNho(t) {
+    if (thuNhoDaCo.has(t.path) || hangThu.some(x => x.path === t.path)) return;
+    if (t.size > TU_DONG_MB * 1024 * 1024) return;
+    hangThu.push(t);
+    $('dsHS').querySelectorAll(`.o-thu[data-xem="${CSS.escape(t.path)}"]`).forEach(o => o.classList.add('dang-tai'));
+    chayHang();
+  }
+  function chayHang() {
+    while (dangChay < 2 && hangThu.length) {
+      const t = hangThu.shift();
+      dangChay++;
+      layBlob(t.path).then(b => XT.taoThuNho(b, t.ten))
+        .then(r => thuNhoDaCo.set(t.path, r), e => { console.warn('Không tạo ảnh thu nhỏ', t.path, e); thuNhoDaCo.set(t.path, { loi: true }); })
+        .finally(() => { dangChay--; capNhatO(t.path); chayHang(); });
+    }
+  }
+  function napXemTruoc(det) {
+    if (!batXemTruoc) return;
+    det.querySelectorAll('.o-thu[data-xem]').forEach(o => { const t = tep.find(x => x.path === o.dataset.xem); if (t) xepThuNho(t); });
+  }
+  // Mở tên học sinh (details) → tải ảnh thu nhỏ các file của em đó
+  $('dsHS').addEventListener('toggle', e => { if (e.target.matches('details.hs') && e.target.open) napXemTruoc(e.target); }, true);
+  $('batXemTruoc').checked = batXemTruoc;
+  $('batXemTruoc').onchange = () => {
+    batXemTruoc = $('batXemTruoc').checked;
+    localStorage.setItem('nopbai_xemtruoc', batXemTruoc ? '1' : '0');
+    $('dsHS').classList.toggle('an-thu-nho', !batXemTruoc);
+    if (batXemTruoc) $('dsHS').querySelectorAll('details.hs[open]').forEach(napXemTruoc);
+  };
+  $('dsHS').classList.toggle('an-thu-nho', !batXemTruoc);
+  $('moHetHS').onclick = () => {
+    const ds = $('dsHS').querySelectorAll('details.hs'), mo = [...ds].some(d => !d.open);
+    ds.forEach(d => { d.open = mo; });
+    $('moHetHS').textContent = mo ? '▴ Thu gọn tất cả' : '▾ Mở tất cả học sinh';
+  };
+  // Bấm ảnh thu nhỏ / tên file → phóng to
+  $('dsHS').addEventListener('click', e => {
+    const o = e.target.closest('[data-xem]');
+    if (!o) return;
+    const t = tep.find(x => x.path === o.dataset.xem);
+    if (!t) return;
+    XT.xemTo(() => layBlob(t.path), `${tenDoc(t.hs)} (${t.lop}) — ${t.ten}`, coFile(t.size))
+      .then(() => { if (!thuNhoDaCo.has(t.path) && t.size <= 80 * 1024 * 1024) xepThuNho(Object.assign({}, t, { size: 0 })); });
+  });
 
   $('dsHS').addEventListener('click', async e => {
     const b = e.target.closest('.nut-tai[data-path]');

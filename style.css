@@ -176,3 +176,16 @@ select.sai { border-color: var(--loi); background: var(--loi-nhat); }
 body.khoa-cuon { overflow: hidden; }
 @keyframes hien { from { opacity: 0; } }
 @keyframes bat { from { transform: scale(.85); opacity: 0; } }
+
+/* Phóng to trong khung xem */
+.xem-zoom { display: inline-flex; gap: 4px; flex: none; }
+.xem-zoom button { border: 0; background: #eef2f8; min-width: 38px; height: 38px; border-radius: 10px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; padding: 0 8px; }
+.xem-zoom .xem-tile { font-size: 13px; min-width: 56px; }
+.xem-zoom button:hover { background: var(--nhat, #e7effc); }
+.xem-noi-dung { --zoom: 1; }
+.xem-noi-dung.dang-zoom { text-align: left; }
+.xem-noi-dung .xem-anh { cursor: zoom-in; }
+.xem-noi-dung.dang-zoom .xem-anh { max-width: none; max-height: none; width: calc(var(--zoom) * min(100%, 960px)); cursor: zoom-out; }
+.xem-noi-dung.dang-zoom .xem-trang { width: calc(var(--zoom) * 100%); max-width: none; }
+.xem-noi-dung.dang-zoom.thu-nho-hon .xem-anh, .xem-noi-dung .xem-anh { transition: width .15s; }
+@media (max-width: 600px) { .xem-zoom .xem-tile { display: none; } .xem-dau { padding-left: 12px; } }

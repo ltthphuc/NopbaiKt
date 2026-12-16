@@ -185,67 +185,9 @@
     ds.push({ file: f, rel, id: ++soId });
   }
 
-  // ---------- Xem trước: ảnh thu nhỏ (ảnh + trang đầu PDF) để học sinh chắc chắn nộp đúng file ----------
-  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-  const CO_THU_NHO = 112;                    // px (ảnh thu nhỏ hiện 56px, gấp đôi cho màn hình nét)
-  function loaiXem(f) {
-    const d = (f.name.split('.').pop() || '').toLowerCase();
-    if (f.type === 'application/pdf' || d === 'pdf') return f.size <= 80 * 1024 * 1024 ? 'pdf' : '';
-    if (/^image\/(png|jpe?g|gif|webp|bmp|avif|svg\+xml)$/.test(f.type) || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif'].includes(d)) return 'anh';
-    return '';
-  }
-  let pdfLib = null;
-  function napPdfJs() {
-    if (!pdfLib) pdfLib = new Promise((ok, loi) => {
-      const s = document.createElement('script');
-      s.src = PDFJS + 'pdf.min.js';
-      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
-      s.onerror = () => { pdfLib = null; loi(new Error('Không tải được bộ đọc PDF')); };
-      document.head.appendChild(s);
-    });
-    return pdfLib;
-  }
-  async function moPdf(f) {
-    const lib = await napPdfJs();
-    return lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
-  }
-  async function veTrang(pdf, so, rong) {
-    const trang = await pdf.getPage(so);
-    const v1 = trang.getViewport({ scale: 1 });
-    const vp = trang.getViewport({ scale: rong / v1.width });
-    const c = document.createElement('canvas');
-    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-    await trang.render({ canvasContext: g, viewport: vp }).promise;
-    return c;
-  }
-  function thuNhoTuCanvas(src, w, h) {
-    const k = Math.min(1, CO_THU_NHO / Math.min(w, h));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(src, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.8);
-  }
-  async function taoMotThuNho(x) {
-    const kieu = loaiXem(x.file);
-    if (kieu === 'anh') {
-      const url = URL.createObjectURL(x.file);
-      try {
-        const img = new Image();
-        img.decoding = 'async';
-        await new Promise((ok, loi) => { img.onload = ok; img.onerror = loi; img.src = url; });
-        x.thumb = thuNhoTuCanvas(img, img.naturalWidth || 200, img.naturalHeight || 200);
-      } finally { URL.revokeObjectURL(url); }
-    } else if (kieu === 'pdf') {
-      const pdf = await moPdf(x.file);
-      try {
-        x.soTrang = pdf.numPages;
-        const c = await veTrang(pdf, 1, CO_THU_NHO * 1.5);
-        x.thumb = thuNhoTuCanvas(c, c.width, c.height);
-      } finally { pdf.destroy(); }
-    }
-  }
+  // ---------- Xem trước: ảnh thu nhỏ (ảnh + trang đầu PDF) để học sinh chắc chắn nộp đúng file (xem_truoc.js) ----------
+  const XT = window.XemTruoc;
+  const loaiXem = f => XT.loai(f.name, f.type, f.size);
   // Làm lần lượt từng file (đỡ nặng máy khi chọn nhiều ảnh), xong file nào cập nhật file đó
   let dangTaoThuNho = false;
   async function taoThuNho() {
@@ -255,59 +197,13 @@
       let x;
       while ((x = ds.find(y => !y.daThu && loaiXem(y.file)))) {
         x.daThu = true;
-        try { await taoMotThuNho(x); } catch (e) { console.warn('Không xem trước được', x.file.name, e); }
-        const li = $('dsFile').querySelector(`li[data-id="${x.id}"] .icon-file`);
-        if (li && x.thumb) li.innerHTML = `<img class="thu-nho" src="${x.thumb}" alt="">${x.soTrang ? `<small>${x.soTrang} tr</small>` : ''}`;
+        try { Object.assign(x, await XT.taoThuNho(x.file, x.file.name)); } catch (e) { console.warn('Không xem trước được', x.file.name, e); }
+        const o = $('dsFile').querySelector(`li[data-id="${x.id}"] .icon-file`);
+        if (o && x.thumb) o.innerHTML = `<img class="thu-nho" src="${x.thumb}" alt="">${x.soTrang ? `<small>${x.soTrang} tr</small>` : ''}`;
       }
     } finally { dangTaoThuNho = false; }
   }
-  // Khung xem to: ảnh cả tấm, PDF hiện lần lượt các trang (tối đa 30 trang)
-  let lanXem = 0;
-  async function xemTo(x) {
-    const id = ++lanXem, nd = $('xemNoiDung');
-    $('xemTen').textContent = x.rel + ' (' + coFile(x.file.size) + ')';
-    nd.innerHTML = '<div class="xem-cho">Đang mở…</div>';
-    $('xemTruoc').hidden = false;
-    document.body.classList.add('khoa-cuon');
-    $('xemDong').focus();
-    try {
-      if (loaiXem(x.file) === 'anh') {
-        const img = new Image();
-        img.className = 'xem-anh';
-        img.src = URL.createObjectURL(x.file);
-        img.onload = () => URL.revokeObjectURL(img.src);
-        img.onerror = () => { nd.innerHTML = '<div class="xem-cho">Trình duyệt không hiển thị được ảnh này, nhưng vẫn nộp được bình thường.</div>'; };
-        nd.innerHTML = ''; nd.appendChild(img);
-      } else {
-        const pdf = await moPdf(x.file);
-        if (id !== lanXem) { pdf.destroy(); return; }
-        nd.innerHTML = '';
-        const rong = Math.min(1100, Math.max(320, nd.clientWidth - 24)) * Math.min(2, window.devicePixelRatio || 1);
-        const het = Math.min(pdf.numPages, 30);
-        for (let i = 1; i <= het && id === lanXem; i++) {
-          const c = await veTrang(pdf, i, rong);
-          c.className = 'xem-trang';
-          const nhan = document.createElement('div');
-          nhan.className = 'xem-so-trang'; nhan.textContent = `Trang ${i} / ${pdf.numPages}`;
-          if (id === lanXem) nd.append(nhan, c);
-        }
-        if (pdf.numPages > het && id === lanXem) nd.insertAdjacentHTML('beforeend', `<div class="xem-cho">… còn ${pdf.numPages - het} trang nữa (chỉ xem trước ${het} trang đầu).</div>`);
-        pdf.destroy();
-      }
-    } catch (e) {
-      console.warn(e);
-      if (id === lanXem) nd.innerHTML = '<div class="xem-cho">Không xem trước được file này (cần có mạng để mở PDF). File vẫn nộp được bình thường.</div>';
-    }
-  }
-  function dongXem() {
-    lanXem++;
-    $('xemTruoc').hidden = true;
-    $('xemNoiDung').innerHTML = '';
-    if ($('popup').hidden) document.body.classList.remove('khoa-cuon');
-  }
-  $('xemDong').onclick = dongXem;
-  $('xemTruoc').addEventListener('click', e => { if (e.target === $('xemTruoc')) dongXem(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('xemTruoc').hidden) dongXem(); });
+  const xemTo = x => XT.xemTo(x.file, x.rel, coFile(x.file.size));
 
   function veDs() {
     const ul = $('dsFile');
