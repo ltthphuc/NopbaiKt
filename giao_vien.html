@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Trang giáo viên – Nộp bài</title>
-<link rel="stylesheet" href="style.css?v=20261215d">
-<link rel="stylesheet" href="giao_vien.css?v=20261215d">
+<link rel="stylesheet" href="style.css?v=20261216a">
+<link rel="stylesheet" href="giao_vien.css?v=20261216a">
 </head>
 <body>
 <main class="khung rong">
@@ -118,51 +118,71 @@
         <div class="canh-bao-so"><span id="soChung">0</span><small>thiết bị nộp cho ≥ 2 học sinh</small></div>
       </div>
 
-      <h3>🔎 Thiết bị nộp bài cho nhiều học sinh</h3>
-      <p class="phu">Mỗi lần nộp ghi kèm mã của trình duyệt trên máy tính / điện thoại.
-        <b>Cùng thiết bị</b> = cùng mã đó (chắc chắn). <b>Nghi cùng thiết bị</b> = mã khác nhưng cấu hình máy giống hệt
-        (có thể do dùng tab ẩn danh / xóa dữ liệu; các máy giống nhau trong phòng máy cũng có thể trùng — cần xem lại).</p>
-      <div class="hang-nguong">
-        <label>Chỉ thống kê thiết bị nộp cho
-          <select id="nguongHS"></select> học sinh trở lên</label>
-        <label>và tổng số lần nộp từ thiết bị đó từ <select id="nguongLan"></select> lần trở lên</label>
-      </div>
-      <div id="dsChung"></div>
-
-      <h3>Theo lớp</h3>
-      <div class="cuon">
-        <table class="bang" id="bangLop">
-          <thead><tr><th>Lớp</th><th class="phai">Số HS đã nộp</th><th class="phai">Số file</th><th class="phai">Dung lượng</th><th>Lần nộp cuối</th></tr></thead>
-          <tbody></tbody>
-          <tfoot></tfoot>
-        </table>
+      <div class="tab-thanh" role="tablist">
+        <button type="button" class="tab" role="tab" data-tab="nghi">⚠ Máy nghi nộp dùm <span id="demNghi" class="dem">0</span></button>
+        <button type="button" class="tab" role="tab" data-tab="chac">⛔ Máy chắc chắn nộp dùm <span id="demChac" class="dem">0</span></button>
+        <button type="button" class="tab" role="tab" data-tab="lop">🏫 Các lớp <span id="demLop" class="dem">0</span></button>
+        <button type="button" class="tab" role="tab" data-tab="tai">📦 Tải bài về máy</button>
       </div>
 
-      <h3>⬇ Tải bài về máy (file .zip)</h3>
-      <div class="khung-tai">
-        <div class="dong-tai">
-          <button type="button" id="taiThuMuc" class="nut nut-chinh">📦 Tải cả thư mục (tất cả lớp)</button>
+      <div class="tab-nd" id="ndThietBi" role="tabpanel">
+        <p class="phu" id="giaiThichNghi">Các lần nộp có <b>mã trình duyệt khác nhau</b> nhưng <b>cấu hình máy giống hệt</b>.
+          Có thể là 1 máy dùng tab ẩn danh / xóa dữ liệu, <b>nhưng cũng có thể chỉ là các máy giống nhau</b> (phòng máy, iPhone cùng đời…).
+          Hãy xem giờ nộp: nộp sát nhau vài phút mới đáng ngờ.</p>
+        <p class="phu" id="giaiThichChac" hidden>Các lần nộp có <b>cùng mã trình duyệt</b> trên một máy tính / điện thoại —
+          gần như chắc chắn là cùng một thiết bị nộp cho nhiều học sinh.</p>
+        <div class="hang-nguong">
+          <label>Chỉ thống kê thiết bị nộp cho
+            <select id="nguongHS"></select> học sinh trở lên</label>
+          <label>và tổng số lần nộp từ thiết bị đó từ <select id="nguongLan"></select> lần trở lên</label>
         </div>
-        <div class="dong-tai">
-          <label>Lớp <select id="taiLopChon"></select></label>
-          <button type="button" id="taiLop" class="nut nut-phu">📦 Tải lớp này</button>
-        </div>
-        <div class="dong-tai">
-          <label>Máy nộp <select id="taiMayChon"></select></label>
-          <button type="button" id="taiMay" class="nut nut-phu">📦 Tải bài nộp từ máy này</button>
-        </div>
-        <div id="baoTai" class="trang-thai" hidden></div>
+        <div id="dsNghi"></div>
+        <div id="dsChac" hidden></div>
       </div>
 
-      <h3 id="tieuDeDs">Danh sách file đã nộp</h3>
-      <div id="dsHS"></div>
+      <div class="tab-nd" id="ndLop" role="tabpanel" hidden>
+        <div id="khungBangLop">
+          <p class="phu">Bấm vào một lớp để xem danh sách học sinh đã nộp của lớp đó.</p>
+          <div class="cuon">
+            <table class="bang" id="bangLop">
+              <thead><tr><th>Lớp</th><th class="phai">Số HS đã nộp</th><th class="phai">Số file</th><th class="phai">Dung lượng</th><th>Lần nộp cuối</th><th></th></tr></thead>
+              <tbody></tbody>
+              <tfoot></tfoot>
+            </table>
+          </div>
+        </div>
+        <div id="khungDsHS">
+          <div class="dau-ds">
+            <button type="button" id="nutVeLop" class="nut nut-phu nut-nho">← Tất cả các lớp</button>
+            <h3 id="tieuDeDs">Danh sách học sinh đã nộp</h3>
+          </div>
+          <div id="dsHS"></div>
+        </div>
+      </div>
+
+      <div class="tab-nd" id="ndTai" role="tabpanel" hidden>
+        <div class="khung-tai">
+          <div class="dong-tai">
+            <button type="button" id="taiThuMuc" class="nut nut-chinh">📦 Tải cả thư mục (tất cả lớp)</button>
+          </div>
+          <div class="dong-tai">
+            <label>Lớp <select id="taiLopChon"></select></label>
+            <button type="button" id="taiLop" class="nut nut-phu">📦 Tải lớp này</button>
+          </div>
+          <div class="dong-tai">
+            <label>Máy nộp <select id="taiMayChon"></select></label>
+            <button type="button" id="taiMay" class="nut nut-phu">📦 Tải bài nộp từ máy này</button>
+          </div>
+          <div id="baoTai" class="trang-thai" hidden></div>
+        </div>
+      </div>
     </section>
   </div>
 </main>
 
-<script src="config.js?v=20261215d"></script>
-<script src="zip.js?v=20261215d"></script>
-<script src="github.js?v=20261215d"></script>
-<script src="giao_vien.js?v=20261215d"></script>
+<script src="config.js?v=20261216a"></script>
+<script src="zip.js?v=20261216a"></script>
+<script src="github.js?v=20261216a"></script>
+<script src="giao_vien.js?v=20261216a"></script>
 </body>
 </html>

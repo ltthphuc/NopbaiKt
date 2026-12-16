@@ -384,11 +384,18 @@
   function veNhomTB() {
     $('soChung').textContent = nhomTB.filter(g => g.muc === 'chac').length;
     $('soChung').nextElementSibling.textContent = `thiết bị nộp cho ≥ ${nguong.hs} học sinh`;
-    if (!nhomTB.length) {
-      $('dsChung').innerHTML = `<div class="trong">${nhatKy.length ? `Không có thiết bị nào nộp cho từ ${nguong.hs} học sinh trở lên${nguong.lan > 1 ? ` (và từ ${nguong.lan} lần nộp)` : ''} trong thư mục này. 👍` : 'Chưa có dữ liệu thiết bị (chỉ có ở các lần nộp từ phiên bản này trở đi).'}</div>`;
-      return;
-    }
-    $('dsChung').innerHTML = nhomTB.map((g, i) => `<div class="nhom-tb ${g.muc}">
+    const veMuc = (muc, id) => {
+      const ds = nhomTB.map((g, i) => [g, i]).filter(([g]) => g.muc === muc);
+      const dem = $(muc === 'chac' ? 'demChac' : 'demNghi');
+      dem.textContent = ds.length; dem.classList.toggle('co', ds.length > 0);
+      $(id).innerHTML = ds.length ? ds.map(([g, i]) => veMotNhom(g, i)).join('') :
+        `<div class="trong">${nhatKy.length ? `Không có máy nào ${muc === 'chac' ? 'chắc chắn' : 'nghi'} nộp cho từ ${nguong.hs} học sinh trở lên${nguong.lan > 1 ? ` (và từ ${nguong.lan} lần nộp)` : ''} trong thư mục này. 👍` : 'Chưa có dữ liệu thiết bị (chỉ có ở các lần nộp từ phiên bản này trở đi).'}</div>`;
+    };
+    veMuc('nghi', 'dsNghi');
+    veMuc('chac', 'dsChac');
+  }
+  function veMotNhom(g, i) {
+    return `<div class="nhom-tb ${g.muc}">
       <div class="dau-nhom"><span class="the-nhan ${g.muc}">${g.muc === 'chac' ? 'Cùng thiết bị' : 'Nghi cùng thiết bị'}</span>
         <span class="muc">${esc(g.tb || 'Không rõ thiết bị')}</span><span class="ma">#${esc(g.ma.slice(0, 6))}</span>
         <span class="phu">${g.hs.length} học sinh · ${g.lan} lần nộp</span>
@@ -396,7 +403,7 @@
         <button type="button" class="nut-tai" data-nhom="${i}">🚩 Đánh dấu cả nhóm</button></div>
       <table>${g.hs.map(h => `<tr><td><b>${esc(h.hs)}</b></td><td>${esc(h.lop)}</td><td>${h.lan} lần · ${h.file} file</td>
         <td class="an-dt phu">${ngayGioISO(h.dau)}${h.cuoi !== h.dau ? ' → ' + ngayGioISO(h.cuoi) : ''}</td><td style="text-align:right">${nutCo(h.gocs)}</td></tr>`).join('')}</table>
-    </div>`).join('');
+    </div>`;
   }
 
   // Ghi đánh dấu: đọc bản mới nhất rồi sửa (tránh ghi đè khi 2 giáo viên cùng làm)
@@ -430,15 +437,16 @@
     const tb = $('bangLop').querySelector('tbody');
     tb.innerHTML = dsLop.map(l => {
       const g = gom(tep.filter(t => t.lop === l));
-      return `<tr data-lop="${esc(l)}" class="${l === lopChon ? 'chon' : ''}"><td>${esc(l)}</td><td class="phai">${g.hs}</td><td class="phai">${g.file}</td><td class="phai">${coFile(g.size)}</td><td>${ngayGio(g.tg) || '—'}</td></tr>`;
-    }).join('') || '<tr><td colspan="5" class="trong">Chưa có lớp nào.</td></tr>';
+      return `<tr data-lop="${esc(l)}" class="${l === lopChon ? 'chon' : ''}${g.hs ? '' : ' chua-nop'}"><td><b>${esc(l)}</b></td><td class="phai">${g.hs}</td><td class="phai">${g.file}</td><td class="phai">${coFile(g.size)}</td><td>${ngayGio(g.tg) || '—'}</td><td class="phai xem-lop">Xem danh sách ›</td></tr>`;
+    }).join('') || '<tr><td colspan="6" class="trong">Chưa có lớp nào.</td></tr>';
+    $('demLop').textContent = dsLop.length;
     const g = gom(tep);
-    $('bangLop').querySelector('tfoot').innerHTML = `<tr><td>Tổng</td><td class="phai">${g.hs}</td><td class="phai">${g.file}</td><td class="phai">${coFile(g.size)}</td><td>${ngayGio(g.tg)}</td></tr>`;
+    $('bangLop').querySelector('tfoot').innerHTML = `<tr><td>Tổng</td><td class="phai">${g.hs}</td><td class="phai">${g.file}</td><td class="phai">${coFile(g.size)}</td><td>${ngayGio(g.tg)}</td><td></td></tr>`;
     tb.querySelectorAll('tr[data-lop]').forEach(tr => tr.onclick = () => {
-      lopChon = lopChon === tr.dataset.lop ? '' : tr.dataset.lop;
+      lopChon = tr.dataset.lop;
       $('chonLop').value = lopChon;
-      tb.querySelectorAll('tr').forEach(r => r.classList.toggle('chon', r.dataset.lop === lopChon));
       veDsHS();
+      $('ndLop').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
@@ -457,8 +465,14 @@
     $('soHS').textContent = g.hs;
     $('soFile').textContent = g.file;
     $('soDL').textContent = coFile(g.size);
-    $('tieuDeDs').textContent = `Danh sách file đã nộp — ${$('chonThongKe').value}${lopChon ? ' · lớp ' + lopChon : ' · tất cả các lớp'}`;
-    if (!ds.length) { $('dsHS').innerHTML = '<div class="trong">Chưa có bài nộp nào.</div>'; return; }
+    // Tab Các lớp: chưa chọn lớp → bảng các lớp; chọn lớp → danh sách học sinh của lớp đó.
+    // Đang gõ tìm / lọc mà chưa chọn lớp → hiện bảng + kết quả lọc của mọi lớp bên dưới.
+    const dangLoc = !!($('tim').value.trim() || $('chiCanhBao').checked || nguong.soLan > 1);
+    $('khungBangLop').hidden = !!lopChon;
+    $('khungDsHS').hidden = !lopChon && !dangLoc;
+    $('nutVeLop').hidden = !lopChon;
+    $('tieuDeDs').textContent = lopChon ? `Lớp ${lopChon} — ${g.hs} học sinh đã nộp (${$('chonThongKe').value})` : `Kết quả lọc — tất cả các lớp`;
+    if (!ds.length) { $('dsHS').innerHTML = `<div class="trong">${lopChon ? `Lớp ${esc(lopChon)} chưa có học sinh nào nộp${dangLoc ? ' (theo bộ lọc đang chọn)' : ''}.` : 'Không có bài nộp nào khớp bộ lọc.'}</div>`; return; }
 
     const theoLop = {};
     ds.forEach(t => { ((theoLop[t.lop] = theoLop[t.lop] || {})[t.hs] = theoLop[t.lop][t.hs] || []).push(t); });
@@ -469,14 +483,14 @@
       const gl = gom(tenHS.flatMap(h => hsMap[h]));
       return `<div class="lop-nhom"><h4>Lớp ${esc(l)} — ${gl.hs} học sinh · ${gl.file} file · ${coFile(gl.size)}
         <button type="button" class="nut-tai" data-tailop="${esc(l)}">📦 Tải lớp ${esc(l)}</button></h4>` +
-        tenHS.map(h => {
+        tenHS.map((h, stt) => {
           const fs = hsMap[h].sort((a, b) => (b.tg || 0) - (a.tg || 0));
           const gh = gom(fs);
           const goc = gocCua(fs[0]), cb = canhBao[goc];
           const nhan = (cb ? `<span class="the-nhan ${cb.muc}" title="Nộp chung thiết bị với: ${esc(cb.voi.join(', '))}">⚠ ${cb.muc === 'chac' ? 'Chung thiết bị' : 'Nghi chung TB'}</span>` : '') +
             (danhDau[goc] ? '<span class="the-nhan co">🚩 Đã đánh dấu</span>' : '');
           const tbs = (thietBiHS[goc] || []).map(x => `${esc(x.tb)} <span class="ma">#${esc(x.may.slice(0, 6))}</span>`).join('; ');
-          return `<details class="hs"><summary><span class="ten-hs">${esc(tenDoc(h))}${nhan}</span>
+          return `<details class="hs"><summary><span class="ten-hs"><span class="stt">${stt + 1}.</span> ${esc(tenDoc(h))}${nhan}</span>
             <span class="phu">${soLanHS[khoaHS(goc)] || 1} lần · ${gh.file} file</span><span class="phu">${coFile(gh.size)}</span><span class="phu">${ngayGio(gh.tg)}</span></summary>
             <div class="tb-hs">Thiết bị: ${tbs || 'không rõ'}${cb ? ' · nộp chung với: ' + esc(cb.voi.join(', ')) : ''} ${nutCo(goc)}
               <button type="button" class="nut-co" data-taihs="${esc(goc)}">📦 Tải bài học sinh này</button></div>
@@ -593,6 +607,23 @@
       taiZip(`${goc.replace(/\//g, "_")}_${tenGio()}`, ds, h);
     }
   });
+
+  // ---------- Tab ----------
+  function chonTab(t) {
+    if (!['nghi', 'chac', 'lop', 'tai'].includes(t)) t = 'nghi';
+    document.querySelectorAll('.tab-thanh .tab').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('dang', on); b.setAttribute('aria-selected', on); });
+    $('ndThietBi').hidden = !(t === 'nghi' || t === 'chac');
+    $('dsNghi').hidden = $('giaiThichNghi').hidden = t !== 'nghi';
+    $('dsChac').hidden = $('giaiThichChac').hidden = t !== 'chac';
+    $('ndLop').hidden = t !== 'lop';
+    $('ndTai').hidden = t !== 'tai';
+    try { localStorage.setItem('nopbai_tab', t); } catch (e) { /* bỏ qua */ }
+  }
+  document.querySelectorAll('.tab-thanh .tab').forEach(b => b.onclick = () => chonTab(b.dataset.tab));
+  chonTab(localStorage.getItem('nopbai_tab') || 'nghi');
+  $('nutVeLop').onclick = () => { lopChon = ''; $('chonLop').value = ''; veDsHS(); };
+  // chọn lớp ở ô lọc phía trên → tự chuyển sang tab Các lớp
+  $('chonLop').addEventListener('change', () => { if ($('chonLop').value) chonTab('lop'); });
 
   $('chonThongKe').onchange = () => { lopChon = ''; thongKe(); };
   $('chonLop').onchange = () => { lopChon = $('chonLop').value; thongKe(); };

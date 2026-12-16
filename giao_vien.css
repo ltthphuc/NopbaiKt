@@ -133,3 +133,28 @@ details.hs > summary .phu { margin: 0; white-space: nowrap; }
 .chip-lop button { border: 0; background: transparent; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 16px; line-height: 1; color: #8a94a3; }
 .chip-lop button:hover { background: #fde2e2; color: #c0392b; }
 .them-lop input { flex: 1; min-width: 0; }
+
+/* ===== Tab thống kê ===== */
+.tab-thanh { display: flex; gap: 6px; flex-wrap: wrap; margin: 18px 0 0; border-bottom: 2px solid var(--vien); }
+.tab-thanh .tab { font: inherit; font-weight: 600; font-size: 15px; padding: 10px 14px; border: 1px solid var(--vien);
+  border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--nen); color: #4a5568; cursor: pointer; margin-bottom: -2px; }
+.tab-thanh .tab:hover { background: var(--nhat); }
+.tab-thanh .tab.dang { background: #fff; color: var(--chinh-dam); border-color: var(--vien); border-bottom: 2px solid #fff;
+  box-shadow: inset 0 3px 0 var(--chinh); }
+.tab-thanh .dem { display: inline-block; min-width: 22px; padding: 1px 7px; margin-left: 4px; border-radius: 999px;
+  background: #e6ebf3; font-size: 13px; text-align: center; }
+.tab-thanh .tab[data-tab="nghi"] .dem.co { background: #fff1d6; color: #9a5b00; }
+.tab-thanh .tab[data-tab="chac"] .dem.co { background: #fde2e2; color: #b3261e; }
+.tab-nd { padding-top: 14px; }
+.tab-nd[hidden] { display: none; }
+.dau-ds { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.dau-ds h3 { margin: 0; }
+.bang td.xem-lop { color: var(--chinh); font-size: 13px; }
+.bang tr.chua-nop td { color: #9aa3b0; }
+.ten-hs .stt { color: #8a94a3; font-weight: 400; min-width: 1.6em; display: inline-block; }
+@media (max-width: 600px) {
+  .tab-thanh { gap: 4px; }
+  .tab-thanh .tab { flex: 1 1 45%; font-size: 13px; padding: 9px 8px; border-radius: 8px; border-bottom: 1px solid var(--vien); margin-bottom: 4px; }
+  .tab-thanh { border-bottom: 0; }
+  .tab-thanh .tab.dang { border-bottom: 1px solid var(--chinh); }
+}
